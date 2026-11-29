@@ -1,20 +1,163 @@
-
 <?php
-require_once __DIR__ . '/../includes/material_functions.php';
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/role_check.php';
 
-mat_require_role(['admin', 'staff', 'student']);
+if (!defined('MAT_TYPES')) {
+    define('MAT_TYPES', [
+        'Document',
+        'Lecture Notes',
+        'Slides',
+        'Worksheet',
+        'Video',
+        'Assignment',
+        'Reference',
+    ]);
+}
 
-$role = mat_role();
-$pageTitle = 'Study Materials';
+/**
+ * Return the active PDO connection.
+ */
+function mat_pdo(): PDO
+{
+    global $pdo;
+    if (!($pdo instanceof PDO)) {
+        throw new RuntimeException('Database connection ($pdo) is not initialized.');
+    }
+    return $pdo;
+}
 
-$materials = [];
-$loadError = false;
+/**
+ * Generate a unique VARCHAR(12) ID (e.g. MT1A2B3C4D5E or AT1A2B3C4D5E).
+ */
+function mat_new_id(PDO $pdo, string $table, string $column, string $prefix): string
+{
+    $check = $pdo->prepare("SELECT 1 FROM {$table} WHERE {$column} = ?");
+    do {
+        $id = $prefix . strtoupper(substr(bin2hex(random_bytes(5)), 0, 10));
+        $check->execute([$id]);
+    } while ($check->fetchColumn());
 
-try {
+    return $id;
+}
+
+/**
+ * Enforce allowed roles for material pages.
+ */
+function mat_require_role(array $roles): void
+{
+    allow_roles(...$roles);
+}
+
+/**
+ * Get current user's role string.
+ */
+function mat_role(): string
+{
+    $user = function_exists('me') ? me() : ($_SESSION['user'] ?? []);
+    return (string) ($user['role'] ?? '');
+}
+
+/**
+ * Get current user's staff_id (if logged in as staff).
+ */
+function mat_staff_id(): ?string
+{
+    $user = function_exists('me') ? me() : ($_SESSION['user'] ?? []);
+    $id = $user['staff_id'] ?? $user['id'] ?? null;
+    return $id !== null && $id !== '' ? (string) $id : null;
+}
+
+/**
+ * Check if current user can view a material record.
+ */
+function mat_can_view(array $mat): bool
+{
+    $role = mat_role();
+    if ($role === 'admin') {
+        return true;
+    }
+    if ($role === 'staff' && mat_can_manage($mat)) {
+        return true;
+    }
+    return (int) ($mat['is_published'] ?? 0) === 1;
+}
+
+/**
+ * Check if current user can edit/delete/manage a material record.
+ */
+function mat_can_manage(array $mat): bool
+{
+    $role = mat_role();
+    if ($role === 'admin') {
+        return true;
+    }
+    if ($role === 'staff') {
+        $staffId = mat_staff_id();
+        $creatorId = isset($mat['created_by_staff_id']) ? (string) $mat['created_by_staff_id'] : null;
+        return $staffId !== null && $creatorId !== null && $staffId === $creatorId;
+    }
+    return false;
+}
+
+/**
+ * Load a single material and verify view permission.
+ */
+function mat_load_for_view(string $id): array
+{
+    $pdo = mat_pdo();
+    $stmt = $pdo->prepare("SELECT * FROM study_materials WHERE material_id = ?");
+    $stmt->execute([$id]);
+    $m = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$m) {
+        http_response_code(404);
+        exit('Study material not found.');
+    }
+
+    if (!mat_can_view($m)) {
+        http_response_code(403);
+        exit('You do not have permission to view this material.');
+    }
+
+    return $m;
+}
+
+/**
+ * Load a single material and verify manage permission.
+ */
+function mat_load_for_manage(string $id): array
+{
+    if ($id === '') {
+        http_response_code(400);
+        exit('Material ID is required.');
+    }
+
+    $pdo = mat_pdo();
+    $stmt = $pdo->prepare("SELECT * FROM study_materials WHERE material_id = ?");
+    $stmt->execute([$id]);
+    $m = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$m) {
+        http_response_code(404);
+        exit('Study material not found.');
+    }
+
+    if (!mat_can_manage($m)) {
+        http_response_code(403);
+        exit('You do not have permission to manage this material.');
+    }
+
+    return $m;
+}
+
+/**
+ * Return [$info, $attachments] for view_material.php.
+ */
+function mat_details(string $id): array
+{
     $pdo = mat_pdo();
 
-    // Use the actual database structure from material_functions.php.
-    $stmt = $pdo->query("
+    $stmt = $pdo->prepare("
         SELECT
             sm.*,
             s.subject_name,
@@ -23,245 +166,443 @@ try {
             c.section,
             st.staff_name
         FROM study_materials sm
-        LEFT JOIN subjects s
-            ON s.subject_id = sm.subject_id
-        LEFT JOIN classes c
-            ON c.class_id = sm.class_id
-        LEFT JOIN staff st
-            ON st.staff_id = sm.created_by_staff_id
-        ORDER BY sm.release_date DESC, sm.material_id DESC
+        LEFT JOIN subjects s ON s.subject_id = sm.subject_id
+        LEFT JOIN classes c ON c.class_id = sm.class_id
+        LEFT JOIN staff st ON st.staff_id = sm.created_by_staff_id
+        WHERE sm.material_id = ?
+    ");
+    $stmt->execute([$id]);
+    $info = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+
+    $attStmt = $pdo->prepare("
+        SELECT *
+        FROM material_attachments
+        WHERE material_id = ?
+        ORDER BY uploaded_at DESC, attachment_id DESC
+    ");
+    $attStmt->execute([$id]);
+    $attachments = $attStmt->fetchAll(PDO::FETCH_ASSOC);
+
+    return [$info, $attachments];
+}
+
+/**
+ * Default values for a new material form.
+ */
+function mat_default(): array
+{
+    return [
+        'title'             => '',
+        'description'       => '',
+        'subject_id'        => '',
+        'class_id'          => '',
+        'content_type'      => 'Document',
+        'rich_text_content' => '',
+        'release_date'      => date('Y-m-d'),
+        'is_published'      => 0,
+    ];
+}
+
+/**
+ * Rich text editor templates keyed by content_type.
+ */
+function mat_templates(): array
+{
+    return [
+        'Document'      => '<h2>Overview</h2><p>Write an introduction here...</p><h3>Key Points</h3><ul><li>Point 1</li><li>Point 2</li></ul>',
+        'Lecture Notes' => '<h2>Lecture Topic</h2><h3>Learning Objectives</h3><ul><li>Understand...</li></ul><h3>Notes</h3><p></p><h3>Summary</h3><p></p>',
+        'Slides'        => '<h2>Slide Deck Summary</h2><ul><li>Topic 1</li><li>Topic 2</li></ul>',
+        'Worksheet'     => '<h2>Worksheet Instructions</h2><p>Complete the following questions:</p><ol><li>Question 1</li><li>Question 2</li></ol>',
+        'Video'         => '<h2>Video Lesson</h2><p>Watch the video below and review the key takeaways.</p>',
+        'Assignment'    => '<h2>Assignment Brief</h2><p><strong>Instructions:</strong></p><ol><li>Step 1</li><li>Step 2</li></ol>',
+        'Reference'     => '<h2>Reference Guide</h2><p>Key formulas, definitions, and external links.</p>',
+    ];
+}
+
+/**
+ * Fetch subjects and classes dropdown options.
+ */
+function mat_form_options(): array
+{
+    $pdo = mat_pdo();
+
+    $subjects = $pdo->query("
+        SELECT subject_id, subject_code, subject_name
+        FROM subjects
+        ORDER BY subject_code ASC, subject_name ASC
+    ")->fetchAll(PDO::FETCH_ASSOC);
+
+    $classes = $pdo->query("
+        SELECT class_id, grade_level, section
+        FROM classes
+        ORDER BY grade_level ASC, section ASC
+    ")->fetchAll(PDO::FETCH_ASSOC);
+
+    return [$subjects, $classes];
+}
+
+/**
+ * Validate CSRF & read POST input for create/edit material.
+ */
+function mat_read_post(): array
+{
+    if (function_exists('verify_csrf')) {
+        verify_csrf();
+    } elseif (isset($_POST['csrf'], $_SESSION['csrf']) && !hash_equals($_SESSION['csrf'], $_POST['csrf'])) {
+        http_response_code(403);
+        exit('Invalid CSRF token.');
+    }
+
+    $m = [
+        'title'             => trim((string) ($_POST['title'] ?? '')),
+        'description'       => trim((string) ($_POST['description'] ?? '')),
+        'subject_id'        => trim((string) ($_POST['subject_id'] ?? '')),
+        'class_id'          => trim((string) ($_POST['class_id'] ?? '')),
+        'content_type'      => trim((string) ($_POST['content_type'] ?? 'Document')),
+        'rich_text_content' => (string) ($_POST['rich_text_content'] ?? ''),
+        'release_date'      => trim((string) ($_POST['release_date'] ?? date('Y-m-d'))),
+        'is_published'      => isset($_POST['is_published']) ? 1 : 0,
+    ];
+
+    $errors = [];
+
+    if ($m['title'] === '') {
+        $errors[] = 'Title is required.';
+    }
+    if ($m['subject_id'] === '') {
+        $errors[] = 'Subject is required.';
+    }
+    if ($m['class_id'] === '') {
+        $errors[] = 'Target class is required.';
+    }
+    if (!in_array($m['content_type'], MAT_TYPES, true)) {
+        $m['content_type'] = 'Document';
+    }
+
+    return [$m, $errors];
+}
+
+/**
+ * Insert a new study material and return its new material_id.
+ */
+function mat_create(array $m): string
+{
+    $pdo = mat_pdo();
+    $materialId = mat_new_id($pdo, 'study_materials', 'material_id', 'MT');
+    $staffId = mat_role() === 'staff' ? mat_staff_id() : null;
+
+    $stmt = $pdo->prepare("
+        INSERT INTO study_materials (
+            material_id,
+            title,
+            description,
+            subject_id,
+            class_id,
+            content_type,
+            rich_text_content,
+            release_date,
+            is_published,
+            created_by_staff_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ");
 
-    $allMaterials = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $stmt->execute([
+        $materialId,
+        $m['title'],
+        $m['description'],
+        $m['subject_id'],
+        $m['class_id'],
+        $m['content_type'],
+        $m['rich_text_content'],
+        $m['release_date'] !== '' ? $m['release_date'] : null,
+        $m['is_published'],
+        $staffId,
+    ]);
 
-    // Apply the existing role and visibility rules.
-    foreach ($allMaterials as $mat) {
-        if (mat_can_view($mat)) {
-            $materials[] = $mat;
+    return $materialId;
+}
+
+/**
+ * Update an existing study material.
+ */
+function mat_update(string $id, array $m): void
+{
+    $pdo = mat_pdo();
+
+    $stmt = $pdo->prepare("
+        UPDATE study_materials
+        SET
+            title = ?,
+            description = ?,
+            subject_id = ?,
+            class_id = ?,
+            content_type = ?,
+            rich_text_content = ?,
+            release_date = ?,
+            is_published = ?
+        WHERE material_id = ?
+    ");
+
+    $stmt->execute([
+        $m['title'],
+        $m['description'],
+        $m['subject_id'],
+        $m['class_id'],
+        $m['content_type'],
+        $m['rich_text_content'],
+        $m['release_date'] !== '' ? $m['release_date'] : null,
+        $m['is_published'],
+        $id,
+    ]);
+}
+
+/**
+ * Publish or unpublish a study material.
+ */
+function mat_set_published(string $materialId, int $isPublished): void
+{
+    $pdo = mat_pdo();
+    $stmt = $pdo->prepare("UPDATE study_materials SET is_published = ? WHERE material_id = ?");
+    $stmt->execute([$isPublished ? 1 : 0, $materialId]);
+}
+
+/**
+ * Delete a study material and all of its physical and database attachments.
+ */
+function mat_delete(string $materialId): void
+{
+    $pdo = mat_pdo();
+
+    $stmt = $pdo->prepare("SELECT file_path FROM material_attachments WHERE material_id = ?");
+    $stmt->execute([$materialId]);
+    foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $filePath) {
+        if (!empty($filePath)) {
+            $fullPath = __DIR__ . '/../' . ltrim((string) $filePath, '/');
+            if (is_file($fullPath)) {
+                @unlink($fullPath);
+            }
         }
     }
 
-} catch (Throwable $e) {
-    error_log('Study Materials Error: ' . $e->getMessage());
-    $loadError = true;
+    $pdo->prepare("DELETE FROM material_attachments WHERE material_id = ?")->execute([$materialId]);
+    $pdo->prepare("DELETE FROM study_materials WHERE material_id = ?")->execute([$materialId]);
 }
 
-require __DIR__ . '/../includes/header.php';
+/**
+ * Save uploaded files from either attachments[] (create/edit) or attachment (view).
+ */
+function mat_save_uploaded_files(string $materialId, array $files): int
+{
+    $pdo = mat_pdo();
+    $uploadDir = __DIR__ . '/../uploads/materials/';
 
-// Load external stylesheets.
-mat_css();
-?>
+    if (!is_dir($uploadDir)) {
+        mkdir($uploadDir, 0775, true);
+    }
 
-<link rel="stylesheet"
-      href="<?= h(url('assets/css/material-pages.css')) ?>">
+    $allowedExts = ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'png', 'jpg', 'jpeg', 'zip', 'txt'];
+    $maxBytes = 10 * 1024 * 1024; // 10MB
+    $savedCount = 0;
 
-<div class="materials-page">
+    $stmt = $pdo->prepare("
+        INSERT INTO material_attachments (
+            attachment_id,
+            material_id,
+            file_name,
+            file_path,
+            file_type,
+            uploaded_at
+        ) VALUES (?, ?, ?, ?, ?, NOW())
+    ");
 
-    <!-- Page Header -->
-    <div class="materials-header">
+    foreach ($files as $file) {
+        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            continue;
+        }
+        if (($file['size'] ?? 0) > $maxBytes) {
+            continue;
+        }
 
-        <div class="materials-heading">
-            <h1>Study Materials</h1>
-            <p>Access and manage learning resources and lecture PDFs.</p>
-        </div>
+        $origName = basename((string) $file['name']);
+        $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+        if (!in_array($ext, $allowedExts, true)) {
+            continue;
+        }
 
-        <?php if ($role === 'admin'): ?>
-            <a href="<?= h(url('materials/create_material.php')) ?>"
-               class="button materials-add-btn">
-                <span>+</span> Add Material
-            </a>
-        <?php endif; ?>
+        $attachmentId = mat_new_id($pdo, 'material_attachments', 'attachment_id', 'AT');
+        $storedName = uniqid('mat_', true) . '.' . $ext;
+        $destPath = $uploadDir . $storedName;
+        $relPath = 'uploads/materials/' . $storedName;
 
-    </div>
+        if (move_uploaded_file($file['tmp_name'], $destPath)) {
+            $stmt->execute([
+                $attachmentId,
+                $materialId,
+                $origName,
+                $relPath,
+                strtoupper($ext),
+            ]);
+            $savedCount++;
+        }
+    }
 
-    <?php if ($loadError): ?>
+    return $savedCount;
+}
 
-        <div class="materials-message error-message">
-            Unable to load study materials.
-            Please check your database configuration.
-        </div>
+/**
+ * Process multi-file attachments[] on create/edit and return status summary.
+ */
+function mat_upload_summary(string $materialId, string $baseMessage): string
+{
+    if (empty($_FILES['attachments']) || !is_array($_FILES['attachments']['name'])) {
+        return $baseMessage;
+    }
 
-    <?php elseif (empty($materials)): ?>
+    $normalized = [];
+    $count = count($_FILES['attachments']['name']);
+    for ($i = 0; $i < $count; $i++) {
+        $normalized[] = [
+            'name'     => $_FILES['attachments']['name'][$i] ?? '',
+            'type'     => $_FILES['attachments']['type'][$i] ?? '',
+            'tmp_name' => $_FILES['attachments']['tmp_name'][$i] ?? '',
+            'error'    => $_FILES['attachments']['error'][$i] ?? UPLOAD_ERR_NO_FILE,
+            'size'     => $_FILES['attachments']['size'][$i] ?? 0,
+        ];
+    }
 
-        <div class="materials-empty">
+    $uploaded = mat_save_uploaded_files($materialId, $normalized);
+    if ($uploaded > 0) {
+        return $baseMessage . " ({$uploaded} file(s) uploaded.)";
+    }
 
-            <div class="empty-icon">📚</div>
+    return $baseMessage;
+}
 
-            <h2>No study materials available yet</h2>
+/**
+ * Handle single attachment upload from upload_attachment.php.
+ */
+function mat_handle_upload(): void
+{
+    if (function_exists('verify_csrf')) {
+        verify_csrf();
+    }
 
-            <p>
-                <?php if ($role === 'admin'): ?>
-                    Click the Add Material button above to upload your first document.
-                <?php else: ?>
-                    Check back later when new learning resources are published.
-                <?php endif; ?>
-            </p>
+    $materialId = trim((string) ($_POST['material_id'] ?? ''));
+    mat_load_for_manage($materialId);
 
-        </div>
+    $uploaded = 0;
+    if (!empty($_FILES['attachment'])) {
+        $uploaded = mat_save_uploaded_files($materialId, [$_FILES['attachment']]);
+    }
 
-    <?php else: ?>
+    $msg = $uploaded > 0 ? 'Attachment uploaded.' : 'No valid file uploaded.';
+    mat_back($msg, 'materials/view_material.php?id=' . urlencode($materialId));
+}
 
-        <!-- Materials Summary -->
-        <div class="materials-summary">
-            <div>
-                <h2>Available Resources</h2>
-                <p>
-                    <?= count($materials) ?>
-                    <?= count($materials) === 1 ? 'material' : 'materials' ?> found
-                </p>
-            </div>
-        </div>
+/**
+ * Handle deleting an attachment from delete_attachment.php.
+ */
+function mat_handle_delete_attachment(string $attachmentId): void
+{
+    if (function_exists('verify_csrf')) {
+        verify_csrf();
+    }
 
-        <!-- Materials Grid -->
-        <div class="materials-grid">
+    $attachmentId = trim($attachmentId);
+    if ($attachmentId === '') {
+        http_response_code(400);
+        exit('Attachment ID is required.');
+    }
 
-            <?php foreach ($materials as $mat): ?>
+    $pdo = mat_pdo();
+    $stmt = $pdo->prepare("
+        SELECT attachment_id, material_id, file_path
+        FROM material_attachments
+        WHERE attachment_id = ?
+    ");
+    $stmt->execute([$attachmentId]);
+    $att = $stmt->fetch(PDO::FETCH_ASSOC);
 
-                <?php
-                    $id = $mat['material_id'];
-                    $canManage = mat_can_manage($mat);
+    if (!$att) {
+        http_response_code(404);
+        exit('Attachment not found.');
+    }
 
-                    $releaseDate = !empty($mat['release_date'])
-                        ? date('d M Y', strtotime($mat['release_date']))
-                        : 'No release date';
+    $materialId = (string) $att['material_id'];
+    mat_load_for_manage($materialId);
 
-                    $subject = $mat['subject_name'] ?? 'General';
+    if (!empty($att['file_path'])) {
+        $fullPath = __DIR__ . '/../' . ltrim((string) $att['file_path'], '/');
+        if (is_file($fullPath)) {
+            @unlink($fullPath);
+        }
+    }
 
-                    $className = trim(
-                        ($mat['grade_level'] ?? '') . ' ' .
-                        ($mat['section'] ?? '')
-                    );
+    $pdo->prepare("DELETE FROM material_attachments WHERE attachment_id = ?")->execute([$attachmentId]);
 
-                    $staffName = $mat['staff_name'] ?? 'Admin';
-                ?>
+    mat_back('Attachment removed.', 'materials/view_material.php?id=' . urlencode($materialId));
+}
 
-                <article class="material-card">
+/**
+ * Set flash message and redirect.
+ */
+function mat_back(string $message, string $relativePath = 'materials/index.php'): void
+{
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+    $_SESSION['flash_message'] = $message;
 
-                    <!-- Card Header -->
-                    <div class="material-card-top">
+    $target = function_exists('url') ? url($relativePath) : '../' . ltrim($relativePath, '/');
+    header('Location: ' . $target);
+    exit;
+}
 
-                        <span class="material-subject">
-                            <?= h($subject) ?>
-                        </span>
+/**
+ * Render rich text content safely.
+ */
+function mat_render_content(?string $html): string
+{
+    return (string) ($html ?? '');
+}
 
-                        <span class="material-date">
-                            <?= h($releaseDate) ?>
-                        </span>
+/**
+ * Output base material stylesheet link.
+ */
+function mat_css(): void
+{
+    $href = function_exists('url') ? url('assets/css/material.css') : '../assets/css/material.css';
+    echo '<link rel="stylesheet" href="' . htmlspecialchars($href, ENT_QUOTES, 'UTF-8') . '">' . "\n";
+}
 
-                    </div>
+/**
+ * Output confirmation dialog script for forms with data-confirm.
+ */
+function mat_confirm_assets(): void
+{
+    echo <<<HTML
+<script>
+document.addEventListener('submit', function (e) {
+    const form = e.target;
+    if (form && form.dataset && form.dataset.confirm) {
+        if (!confirm(form.dataset.confirm)) {
+            e.preventDefault();
+        }
+    }
+});
+</script>
+HTML;
+}
 
-                    <!-- Card Content -->
-                    <div class="material-card-content">
-
-                        <h3>
-                            <?= h($mat['title'] ?? 'Untitled Material') ?>
-                        </h3>
-
-                        <p class="material-description">
-                            <?= h(
-                                !empty($mat['description'])
-                                    ? $mat['description']
-                                    : 'No description provided.'
-                            ) ?>
-                        </p>
-
-                        <div class="material-details">
-
-                            <?php if ($className !== ''): ?>
-                                <span>
-                                    <strong>Class:</strong>
-                                    <?= h($className) ?>
-                                </span>
-                            <?php endif; ?>
-
-                            <span>
-                                <strong>By:</strong>
-                                <?= h($staffName) ?>
-                            </span>
-
-                            <span>
-                                <strong>Type:</strong>
-                                <?= h($mat['content_type'] ?? 'Document') ?>
-                            </span>
-
-                        </div>
-
-                    </div>
-
-                    <!-- Card Footer -->
-                    <div class="material-card-footer">
-
-                        <span class="material-status
-                            <?= (int)$mat['is_published'] === 1
-                                ? 'status-published'
-                                : 'status-draft' ?>">
-
-                            <?= (int)$mat['is_published'] === 1
-                                ? '● Published'
-                                : '● Draft' ?>
-
-                        </span>
-
-                        <div class="material-actions">
-
-                            <a href="<?= h(url(
-                                'materials/view_material.php?id=' .
-                                urlencode($id)
-                            )) ?>"
-                               class="button view-material-btn">
-                                View Material
-                            </a>
-
-                            <?php if ($role === 'admin' || $canManage): ?>
-
-                                <a href="<?= h(url(
-                                    'materials/edit_material.php?id=' .
-                                    urlencode($id)
-                                )) ?>"
-                                   class="button button-outline material-icon-btn"
-                                   title="Edit Material">
-                                    ✏️
-                                </a>
-
-                                <?php if ($role === 'admin'): ?>
-
-                                    <form method="post"
-                                          action="<?= h(url('materials/delete_material.php')) ?>"
-                                          class="material-delete-form"
-                                          onsubmit="return confirm('Are you sure you want to delete this material?');">
-
-                                        <input type="hidden"
-                                               name="id"
-                                               value="<?= h($id) ?>">
-
-                                        <input type="hidden"
-                                               name="csrf"
-                                               value="<?= h(csrf()) ?>">
-
-                                        <button type="submit"
-                                                class="button button-outline material-icon-btn delete-btn"
-                                                title="Delete Material">
-                                            🗑️
-                                        </button>
-
-                                    </form>
-
-                                <?php endif; ?>
-
-                            <?php endif; ?>
-
-                        </div>
-
-                    </div>
-
-                </article>
-
-            <?php endforeach; ?>
-
-        </div>
-
-    <?php endif; ?>
-
-</div>
-
-<?php require __DIR__ . '/../includes/footer.php'; ?>
+/**
+ * Output KaTeX assets for math rendering on view_material.php.
+ */
+function mat_katex_assets(): void
+{
+    echo <<<HTML
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+        onload="renderMathInElement(document.body);"></script>
+HTML;
+}

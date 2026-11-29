@@ -58,6 +58,19 @@ if (logged_in()) {
     go($dashboard);
 }
 
+$loginError = '';
+if (!empty($_SESSION['login_error_message'])) {
+    $loginError = (string) $_SESSION['login_error_message'];
+    unset($_SESSION['login_error_message']);
+}
+
+$lockedUntil = (int) ($_SESSION['login_locked_until'] ?? 0);
+$now = time();
+if ($lockedUntil > 0 && $now >= $lockedUntil) {
+    $lockedUntil = 0;
+    unset($_SESSION['login_locked_until']);
+}
+
 // ==========================================
 // PAGE SETTINGS
 // ==========================================
@@ -67,6 +80,29 @@ $pageTitle = 'Login';
 // Load header
 require __DIR__ . '/../includes/header.php';
 ?>
+
+<?php if ($loginError !== '' || $lockedUntil > $now): ?>
+    <div
+        id="login-error-banner"
+        role="alert"
+        style="
+            background: rgba(220, 38, 38, 0.16);
+            border: 1px solid rgba(248, 113, 113, 0.65);
+            color: #fca5a5;
+            padding: 14px 18px;
+            border-radius: 10px;
+            margin-bottom: 18px;
+            font-weight: 500;
+        "
+    >
+        <span id="login-error-text"><?= h($loginError) ?></span>
+        <?php if ($lockedUntil > $now): ?>
+            <div style="margin-top: 6px; font-size: 14px; color: #fecaca;">
+                Time remaining to unlock: <strong id="lock-countdown">--:--</strong>
+            </div>
+        <?php endif; ?>
+    </div>
+<?php endif; ?>
 
 <!-- ========================================
      LOGIN FORM
@@ -147,6 +183,39 @@ require __DIR__ . '/../includes/header.php';
     </div>
 
 </section>
+
+<?php if ($lockedUntil > $now): ?>
+<script>
+(function () {
+    const lockedUntilMs = <?= $lockedUntil * 1000 ?>;
+    const countdownEl = document.getElementById('lock-countdown');
+    const errorTextEl = document.getElementById('login-error-text');
+
+    function updateCountdown() {
+        const remainingSec = Math.max(0, Math.ceil((lockedUntilMs - Date.now()) / 1000));
+        const mins = String(Math.floor(remainingSec / 60)).padStart(2, '0');
+        const secs = String(remainingSec % 60).padStart(2, '0');
+
+        if (countdownEl) {
+            countdownEl.textContent = `${mins}:${secs}`;
+        }
+
+        if (remainingSec <= 0) {
+            clearInterval(timer);
+            if (countdownEl && countdownEl.parentElement) {
+                countdownEl.parentElement.textContent = 'Lockout expired. You can try signing in again now.';
+            }
+            if (errorTextEl) {
+                errorTextEl.textContent = 'Account unlocked. Please enter your credentials to retry.';
+            }
+        }
+    }
+
+    updateCountdown();
+    const timer = setInterval(updateCountdown, 1000);
+})();
+</script>
+<?php endif; ?>
 
 <?php
 // Load footer

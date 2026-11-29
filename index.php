@@ -12,6 +12,10 @@ $dashboard = match ($role) {
     default => 'auth/login.php'
 };
 
+$attendanceUrl = $role === 'admin'
+    ? 'admin/attendance.php'
+    : ($role === 'staff' ? 'tutor/attendance.php' : 'student/attendance.php');
+
 require __DIR__ . '/includes/header.php';
 ?>
 
@@ -59,65 +63,92 @@ require __DIR__ . '/includes/header.php';
             
         </div>
 
-        <!-- Dynamic Profile Link based on Role -->
-        <?php if ($role === 'admin'): ?>
-            <a href="<?= h(url('admin/profile.php')) ?>" class="preview-item" style="text-decoration: none; color: inherit; display: flex; align-items: center; transition: background 0.2s ease;">
-                <span>👤</span>
-                Admin Profile
-            </a>
-        <?php elseif ($role === 'staff'): ?>
-            <a href="<?= h(url('tutor/profile.php')) ?>" class="preview-item" style="text-decoration: none; color: inherit; display: flex; align-items: center; transition: background 0.2s ease;">
-                <span>👤</span>
-                Tutor Profile
-            </a>
-        <?php elseif ($role === 'student'): ?>
+        <?php if ($role === 'student'): ?>
             <a href="<?= h(url('student_management/view_student.php?id=' . urlencode(me()['student_id'] ?? ''))) ?>" class="preview-item" style="text-decoration: none; color: inherit; display: flex; align-items: center; transition: background 0.2s ease;">
                 <span>👤</span>
                 Student Profile
             </a>
-        <?php endif; ?>
 
-        <!-- 1. Student Management Link -->
-        <a href="<?= h(url('student_management/index.php')) ?>" class="preview-item" style="text-decoration: none; color: inherit; display: flex; align-items: center; transition: background 0.2s ease;">
-            <span>♙</span>
-            Student Management
-        </a>
+            <a href="<?= h(url('student/attendance.php')) ?>" class="preview-item" style="text-decoration: none; color: inherit; display: flex; align-items: center; transition: background 0.2s ease;">
+                <span>▦</span>
+                Mark Attendance
+            </a>
 
-        <!-- 2. Tutor Management Link (Admin Only) -->
-        <?php if ($role === 'admin'): ?>
-            <a href="<?= h(url('tutor_management/index.php')) ?>" class="preview-item" style="text-decoration: none; color: inherit; display: flex; align-items: center; transition: background 0.2s ease;">
-                <span>🗂</span>
-                Tutor Management
+            <a href="<?= h(url('class_management/index.php')) ?>" class="preview-item" style="text-decoration: none; color: inherit; display: flex; align-items: center; transition: background 0.2s ease;">
+                <span>▤</span>
+                Classes
+            </a>
+
+            <a href="<?= h(url('class_management/timetable.php')) ?>" class="preview-item" style="text-decoration: none; color: inherit; display: flex; align-items: center; transition: background 0.2s ease;">
+                <span>◷</span>
+                Timetable Management
+            </a>
+
+            <a href="<?= h(url('materials/index.php')) ?>" class="preview-item" style="text-decoration: none; color: inherit; display: flex; align-items: center; transition: background 0.2s ease;">
+                <span>▦</span>
+                Study Material
+            </a>
+
+            <a href="<?= h(url('calender/index.php')) ?>" class="preview-item" style="text-decoration: none; color: inherit; display: flex; align-items: center; transition: background 0.2s ease;">
+                <span>▦</span>
+                Holiday List
+            </a>
+        <?php else: ?>
+            <!-- Dynamic Profile Link based on Role -->
+            <?php if ($role === 'admin'): ?>
+                <a href="<?= h(url('admin/profile.php')) ?>" class="preview-item" style="text-decoration: none; color: inherit; display: flex; align-items: center; transition: background 0.2s ease;">
+                    <span>👤</span>
+                    Admin Profile
+                </a>
+            <?php elseif ($role === 'staff'): ?>
+                <a href="<?= h(url('tutor/profile.php')) ?>" class="preview-item" style="text-decoration: none; color: inherit; display: flex; align-items: center; transition: background 0.2s ease;">
+                    <span>👤</span>
+                    Tutor Profile
+                </a>
+            <?php endif; ?>
+
+            <!-- 1. Student Management Link -->
+            <a href="<?= h(url('student_management/index.php')) ?>" class="preview-item" style="text-decoration: none; color: inherit; display: flex; align-items: center; transition: background 0.2s ease;">
+                <span>♙</span>
+                Student Management
+            </a>
+
+            <!-- 2. Tutor Management Link (Admin Only) -->
+            <?php if ($role === 'admin'): ?>
+                <a href="<?= h(url('tutor_management/index.php')) ?>" class="preview-item" style="text-decoration: none; color: inherit; display: flex; align-items: center; transition: background 0.2s ease;">
+                    <span>🗂</span>
+                    Tutor Management
+                </a>
+            <?php endif; ?>
+
+            <!-- 3. Class Management Link -->
+            <a href="<?= h(url('class_management/index.php')) ?>" class="preview-item" style="text-decoration: none; color: inherit; display: flex; align-items: center; transition: background 0.2s ease;">
+                <span>▤</span>
+                Class Management
+            </a>
+
+            <!-- 4. Attendance Tracking Link (Role Differentiated) -->
+            <a href="<?= h(url($attendanceUrl)) ?>" class="preview-item" style="text-decoration: none; color: inherit; display: flex; align-items: center; transition: background 0.2s ease;">
+                <span>▦</span>
+                <?= $role === 'admin' ? 'Attendance Overview' : 'Attendance Management' ?>
+            </a>
+
+            <!-- 5. Timetable Management Link -->
+            <a href="<?= h(url('class_management/timetable.php')) ?>" class="preview-item" style="text-decoration: none; color: inherit; display: flex; align-items: center; transition: background 0.2s ease;">
+                <span>◷</span>
+                Timetable Management
+            </a>
+
+            <a href="<?= h(url('materials/index.php')) ?>" class="preview-item" style="text-decoration: none; color: inherit; display: flex; align-items: center; transition: background 0.2s ease;">
+                <span>▦</span>
+                Study Material
+            </a>
+
+            <a href="<?= h(url('calender/index.php')) ?>" class="preview-item" style="text-decoration: none; color: inherit; display: flex; align-items: center; transition: background 0.2s ease;">
+                <span>▦</span>
+                Holiday List
             </a>
         <?php endif; ?>
-
-        <!-- 3. Class Management Link -->
-        <a href="<?= h(url('class_management/index.php')) ?>" class="preview-item" style="text-decoration: none; color: inherit; display: flex; align-items: center; transition: background 0.2s ease;">
-            <span>▤</span>
-            Class Management
-        </a>
-
-        <!-- 4. Attendance Tracking Link (Role Differentiated) -->
-        <a href="<?= h(url($role === 'admin' ? 'admin/attendance.php' : ($role === 'staff' ? 'tutor/attendance.php' : 'student/attendance.php'))) ?>" class="preview-item" style="text-decoration: none; color: inherit; display: flex; align-items: center; transition: background 0.2s ease;">
-            <span>▦</span>
-            <?= $role === 'admin' ? 'Attendance Overview' : ($role === 'staff' ? 'Attendance Management' : 'Mark Attendance') ?>
-        </a>
-
-        <!-- 5. Timetable Management Link -->
-        <a href="<?= h(url('class_management/timetable.php')) ?>" class="preview-item" style="text-decoration: none; color: inherit; display: flex; align-items: center; transition: background 0.2s ease;">
-            <span>◷</span>
-            Timetable Management
-        </a>
-
-         <a href="materials/index.php" class="preview-item" style="text-decoration: none; color: inherit; display: flex; align-items: center; transition: background 0.2s ease;">
-            <span>▦</span>
-            Study Material
-        </a>
-
-         <a href="calender/index.php" class="preview-item" style="text-decoration: none; color: inherit; display: flex; align-items: center; transition: background 0.2s ease;">
-            <span>▦</span>
-            Holiday List
-        </a>
 
     </div>
 
@@ -134,59 +165,68 @@ require __DIR__ . '/includes/header.php';
 
     <div class="feature-grid">
 
-        <article class="feature-card">
-            <span class="feature-symbol">♙</span>
-            <h3>Students</h3>
-            <p>
-                Manage student profiles
-                and enrolments.
-            </p>
-        </article>
-
-        <article class="feature-card">
-            <span class="feature-symbol">▤</span>
-            <h3>Classes</h3>
-            <p>
-                Organize classes, subjects
-                and schedules.
-            </p>
-        </article>
-
-        <article class="feature-card">
-            <span class="feature-symbol">▦</span>
-            <h3>Attendance</h3>
-            <p>
-                Track participation and
-                attendance records.
-            </p>
-        </article>
-
-        <article class="feature-card">
-            <span class="feature-symbol">▥</span>
-            <h3>Study Materials</h3>
-            <p>
-                Keep learning resources
-                organized.
-            </p>
-        </article>
-
-        <article class="feature-card">
-            <span class="feature-symbol">◷</span>
-            <h3>Timetable</h3>
-            <p>
-                Access and manage
-                class schedules.
-            </p>
-        </article>
-
-        <!-- 7. User Access Card -->
-        <a href="<?= h(url($role === 'admin' ? 'auth/users.php' : 'auth/login.php')) ?>" class="dashboard-card-link" style="text-decoration: none; color: inherit; display: block; transition: transform 0.2s ease;">
+        <a href="<?= h(url('student_management/index.php')) ?>" class="dashboard-card-link" style="position: relative; z-index: 5; pointer-events: auto; text-decoration: none; color: inherit; display: block; transition: transform 0.2s ease;">
             <article class="feature-card">
-                <span class="feature-symbol">⚙</span>
-                <h3>User Access</h3>
+                <span class="feature-symbol">♙</span>
+                <h3>Students</h3>
                 <p>
-                    Role-based access for admins,
-                    tutors and students.
+                    Manage student profiles
+                    and enrolments.
+                </p>
+            </article>
+        </a>
+
+        <a href="<?= h(url('class_management/index.php')) ?>" class="dashboard-card-link" style="position: relative; z-index: 5; pointer-events: auto; text-decoration: none; color: inherit; display: block; transition: transform 0.2s ease;">
+            <article class="feature-card">
+                <span class="feature-symbol">▤</span>
+                <h3>Classes</h3>
+                <p>
+                    Organize classes, subjects
+                    and schedules.
+                </p>
+            </article>
+        </a>
+
+        <a href="<?= h(url($attendanceUrl)) ?>" class="dashboard-card-link" style="position: relative; z-index: 5; pointer-events: auto; text-decoration: none; color: inherit; display: block; transition: transform 0.2s ease;">
+            <article class="feature-card">
+                <span class="feature-symbol">▦</span>
+                <h3>Attendance</h3>
+                <p>
+                    Track participation and
+                    attendance records.
+                </p>
+            </article>
+        </a>
+
+        <a href="<?= h(url('materials/index.php')) ?>" class="dashboard-card-link" style="position: relative; z-index: 5; pointer-events: auto; text-decoration: none; color: inherit; display: block; transition: transform 0.2s ease;">
+            <article class="feature-card">
+                <span class="feature-symbol">▥</span>
+                <h3>Study Materials</h3>
+                <p>
+                    Keep learning resources
+                    organized.
+                </p>
+            </article>
+        </a>
+
+        <a href="<?= h(url('class_management/timetable.php')) ?>" class="dashboard-card-link" style="position: relative; z-index: 5; pointer-events: auto; text-decoration: none; color: inherit; display: block; transition: transform 0.2s ease;">
+            <article class="feature-card">
+                <span class="feature-symbol">◷</span>
+                <h3>Timetable</h3>
+                <p>
+                    Access and manage
+                    class schedules.
+                </p>
+            </article>
+        </a>
+
+        <a href="<?= h(url('calender/index.php')) ?>" class="dashboard-card-link" style="position: relative; z-index: 5; pointer-events: auto; text-decoration: none; color: inherit; display: block; transition: transform 0.2s ease;">
+            <article class="feature-card">
+                <span class="feature-symbol">▦</span>
+                <h3>Holiday List</h3>
+                <p>
+                    View holidays, replacement days
+                    and tuition schedules.
                 </p>
             </article>
         </a>

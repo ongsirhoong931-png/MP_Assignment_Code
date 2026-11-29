@@ -82,7 +82,7 @@ if ($role === 'admin') {
         'admin/attendance.php',
         '▦'
     ];
-        $items[] = [
+    $items[] = [
         'Attendance Records',
         'attendance/index.php',
         '▤'
@@ -99,7 +99,7 @@ if ($role === 'staff') {
         'tutor/attendance.php',
         '▦'
     ];
-        $items[] = [
+    $items[] = [
         'Attendance Records',
         'attendance/index.php',
         '▤'
@@ -116,10 +116,20 @@ if ($role === 'student') {
         'student/attendance.php',
         '✓'
     ];
-        $items[] = [
+    $items[] = [
         'My Attendance',
         'attendance/index.php',
         '▤'
+    ];
+    $items[] = [
+        'Classes',
+        'class_management/index.php',
+        '▤'
+    ];
+    $items[] = [
+        'Timetable Management',
+        'class_management/timetable.php',
+        '◷'
     ];
 }
 
@@ -142,6 +152,17 @@ if ($role === 'admin' || $role === 'staff' || $role === 'student') {
         'Study Material',
         'materials/index.php',
         '▥'
+    ];
+}
+
+// ========================================
+// HOLIDAY LIST
+// ========================================
+if ($role === 'admin' || $role === 'staff' || $role === 'student') {
+    $items[] = [
+        'Holiday List',
+        'calender/index.php',
+        '▦'
     ];
 }
 

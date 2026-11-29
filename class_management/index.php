@@ -3,12 +3,30 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/role_check.php';
 require_once __DIR__ . '/../includes/attendance_module.php';
 
-allow_roles('admin', 'staff');
+allow_roles('admin', 'staff', 'student');
 
+$currentRole = logged_in() ? (string) (me()['role'] ?? '') : '';
 $keyword = trim($_GET['keyword'] ?? '');
 
-// Fetch allowed classes based on role (admins see all, staff see assigned only)
-$allowedClasses = am_classes($pdo);
+$studentId = '';
+if ($currentRole === 'student') {
+    if (function_exists('am_student_id')) {
+        $studentId = (string) am_student_id($pdo);
+    }
+    if ($studentId === '' && isset(me()['student_id'])) {
+        $studentId = (string) me()['student_id'];
+    }
+    if ($studentId === '') {
+        $userId = me()['user_id'] ?? me()['id'] ?? '';
+        if ($userId !== '') {
+            $stmtStudent = $pdo->prepare("SELECT student_id FROM user_accounts WHERE user_id = ? LIMIT 1");
+            $stmtStudent->execute([$userId]);
+            $studentId = (string) ($stmtStudent->fetchColumn() ?: '');
+        }
+    }
+}
+
+$allowedClasses = ($currentRole === 'admin' || $currentRole === 'staff') ? am_classes($pdo) : [];
 $classIds = array_keys($allowedClasses);
 
 $query = "
@@ -26,7 +44,19 @@ $query = "
 $params = [];
 $whereClauses = [];
 
-if (!am_is_admin()) {
+if ($currentRole === 'student') {
+    if ($studentId === '') {
+        $whereClauses[] = "1 = 0";
+    } else {
+        $whereClauses[] = "EXISTS (
+            SELECT 1
+            FROM student_enrolments se
+            WHERE se.class_id = c.class_id
+              AND se.student_id = ?
+        )";
+        $params[] = $studentId;
+    }
+} elseif (!am_is_admin()) {
     if (empty($classIds)) {
         $whereClauses[] = "1 = 0";
     } else {
@@ -64,7 +94,7 @@ $stmt->execute($params);
 
 $classes = $stmt->fetchAll();
 
-$pageTitle = 'Class Management';
+$pageTitle = $currentRole === 'student' ? 'My Classes' : 'Class Management';
 
 require __DIR__ . '/../includes/header.php';
 ?>
@@ -78,11 +108,11 @@ require __DIR__ . '/../includes/header.php';
 
     <div>
         <h1 style="margin: 0;">
-            Class Management
+            <?= h($pageTitle) ?>
         </h1>
     </div>
 
-    <?php if (me()['role'] === 'admin'): ?>
+    <?php if ($currentRole === 'admin'): ?>
 
         <a
             class="button"
@@ -105,11 +135,13 @@ require __DIR__ . '/../includes/header.php';
     <!-- Subjects and Timetable -->
 
     <div>
-        <a href="<?= h(url('class_management/subjects.php')) ?>">
-            Subjects
-        </a>
+        <?php if ($currentRole !== 'student'): ?>
+            <a href="<?= h(url('class_management/subjects.php')) ?>">
+                Subjects
+            </a>
 
-        |
+            |
+        <?php endif; ?>
 
         <a href="<?= h(url('class_management/timetable.php')) ?>">
             Timetable
@@ -217,7 +249,7 @@ require __DIR__ . '/../includes/header.php';
                         colspan="7"
                         style="text-align: center; padding: 20px;"
                     >
-                        No classes found.
+                        <?= $currentRole === 'student' ? 'No assigned classes found.' : 'No classes found.' ?>
                     </td>
 
                 </tr>
@@ -258,7 +290,7 @@ require __DIR__ . '/../includes/header.php';
                                 View
                             </a>
 
-                            <?php if (me()['role'] === 'admin'): ?>
+                            <?php if ($currentRole === 'admin'): ?>
 
                                 |
 

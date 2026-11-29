@@ -1,129 +1,767 @@
-/* assets/css/calendar.css - holiday module only.
-   If your main CSS already has variables for colours, replace the :root values below. */
 
-.cal-page {
-    --cal-bg-card: #1e1b2e;
-    --cal-border: #322e48;
-    --cal-text: #f4f2ff;
-    --cal-muted: #a9a3c7;
-    --cal-accent: #8b6cf0;
-    --cal-accent-soft: #3d3260;
-    --cal-danger: #e5546b;
-    --cal-success: #3fb27f;
+/* =========================================================
+   EDUVEX Academy — Academic Calendar & Holiday Module
+   File: assets/css/calendar.css
+   Design: Clean, Modern & Responsive
+   ========================================================= */
+
+
+/* =========================================================
+   1. THEME VARIABLES & PAGE CONTAINER
+   ========================================================= */
+
+.app-content .cal-page {
+    --cal-surface: #1e1b2e;
+    --cal-surface-elevated: #28243a;
+    --cal-input: #171525;
+
+    --cal-border: rgba(167, 139, 250, 0.16);
+    --cal-border-strong: rgba(167, 139, 250, 0.35);
+
+    --cal-text: #f5f3ff;
+    --cal-muted: #a5a0b8;
+
+    --cal-primary: #8b72e8;
+    --cal-primary-hover: #765bd5;
+    --cal-primary-soft: rgba(139, 114, 232, 0.13);
+
+    --cal-danger: #ef4444;
+    --cal-danger-soft: rgba(239, 68, 68, 0.12);
+
+    --cal-success: #22c55e;
+    --cal-success-soft: rgba(34, 197, 94, 0.12);
+
+    width: 100%;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 30px 28px 50px;
+
     color: var(--cal-text);
+    box-sizing: border-box;
 }
 
-.cal-head {
+/* Narrow pages */
+.app-content .cal-page.cal-page-narrow {
+    max-width: 950px;
+    width: 100%;
+    margin: 0 auto;
+}
+
+/* Light theme */
+body.light-theme .app-content .cal-page {
+    --cal-surface: #ffffff;
+    --cal-surface-elevated: #f8fafc;
+    --cal-input: #f8fafc;
+
+    --cal-border: #e5e7eb;
+    --cal-border-strong: #cbd5e1;
+
+    --cal-text: #1e293b;
+    --cal-muted: #64748b;
+
+    --cal-primary: #6650c9;
+    --cal-primary-hover: #5340ad;
+    --cal-primary-soft: rgba(102, 80, 201, 0.08);
+
+    --cal-danger: #dc2626;
+    --cal-danger-soft: rgba(220, 38, 38, 0.08);
+
+    --cal-success: #16a34a;
+    --cal-success-soft: rgba(22, 163, 74, 0.08);
+}
+
+
+/* =========================================================
+   2. PAGE HEADER
+   ========================================================= */
+
+.app-content .cal-page .cal-head {
     display: flex;
+    align-items: center;
     justify-content: space-between;
-    align-items: flex-end;
-    gap: 16px;
-    margin-bottom: 20px;
+    gap: 20px;
+    flex-wrap: wrap;
+
+    margin-bottom: 30px;
 }
-.cal-head h1 { margin: 4px 0 0; font-size: 2rem; }
-.cal-eyebrow {
-    margin: 0;
-    font-size: .75rem;
-    letter-spacing: .15em;
-    text-transform: uppercase;
-    color: #a78bfa;
+
+.app-content .cal-page .cal-eyebrow {
+    margin: 0 0 9px;
+
+    font-size: 0.76rem;
     font-weight: 700;
-}
-.cal-id { font-size: .9rem; color: var(--cal-muted); font-weight: 400; }
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
 
-/* buttons */
-.cal-btn {
-    display: inline-block;
-    padding: 10px 18px;
-    border-radius: 10px;
-    border: 1px solid var(--cal-border);
-    background: var(--cal-bg-card);
+    color: var(--cal-primary);
+}
+
+.app-content .cal-page .cal-head h1 {
+    margin: 0;
+
+    font-size: 2.1rem;
+    font-weight: 750;
+    line-height: 1.2;
+    letter-spacing: -0.035em;
+
     color: var(--cal-text);
-    font: inherit;
+}
+
+.app-content .cal-page .cal-id {
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: var(--cal-muted);
+    margin-left: 6px;
+}
+
+
+/* =========================================================
+   3. BUTTONS
+   ========================================================= */
+
+.app-content .cal-page .cal-btn,
+.app-content .cal-page a.cal-btn,
+.app-content .cal-page button.cal-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    width: auto;
+    min-width: 110px;
+    height: 42px;
+
+    padding: 0 18px;
+
+    border: 1px solid var(--cal-border-strong);
+    border-radius: 8px;
+
+    background: var(--cal-surface-elevated);
+    color: var(--cal-text);
+
+    font-family: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
+
     text-decoration: none;
+    white-space: nowrap;
+
     cursor: pointer;
+    box-sizing: border-box;
+
+    transition: all 0.2s ease;
 }
-.cal-btn:hover { border-color: var(--cal-accent); }
-.cal-btn-primary { background: var(--cal-accent); border-color: var(--cal-accent); color: #fff; }
-.cal-btn-primary:hover { filter: brightness(1.1); }
-.cal-btn-danger { color: var(--cal-danger); border-color: var(--cal-danger); background: transparent; }
-.cal-btn-danger:hover { background: var(--cal-danger); color: #fff; }
-.cal-btn-sm { padding: 6px 12px; font-size: .85rem; }
-.cal-inline { display: inline; margin: 0; }
 
-/* alerts */
-.cal-alert { padding: 12px 16px; border-radius: 10px; margin-bottom: 16px; border: 1px solid; }
-.cal-alert-success { background: rgba(63,178,127,.12); border-color: var(--cal-success); }
-.cal-alert-error   { background: rgba(229,84,107,.12); border-color: var(--cal-danger); }
+.app-content .cal-page .cal-btn:hover {
+    border-color: var(--cal-primary);
+    background: var(--cal-primary-soft);
+    text-decoration: none;
+}
 
-/* filters */
-.cal-filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
-.cal-filters select,
-.cal-filters input[type="text"] { min-width: 160px; }
+.app-content .cal-page .cal-btn:active {
+    transform: translateY(1px);
+}
 
-/* inputs */
-.cal-page select,
-.cal-page input[type="text"],
-.cal-page input[type="date"] {
-    padding: 10px 12px;
-    border-radius: 10px;
+.app-content .cal-page .cal-btn-primary {
+    background: var(--cal-primary);
+    border-color: var(--cal-primary);
+    color: #ffffff;
+}
+
+.app-content .cal-page .cal-btn-primary:hover {
+    background: var(--cal-primary-hover);
+    border-color: var(--cal-primary-hover);
+    color: #ffffff;
+}
+
+.app-content .cal-page .cal-btn-danger {
+    background: var(--cal-danger-soft);
+    border-color: rgba(239, 68, 68, 0.35);
+    color: #fca5a5;
+}
+
+.app-content .cal-page .cal-btn-danger:hover {
+    background: var(--cal-danger);
+    border-color: var(--cal-danger);
+    color: #ffffff;
+}
+
+.app-content .cal-page .cal-btn-sm {
+    height: 34px;
+    min-width: auto;
+    padding: 0 12px;
+    font-size: 0.8rem;
+    border-radius: 7px;
+}
+
+.app-content .cal-page .cal-inline {
+    display: inline-flex;
+    margin: 0;
+}
+
+
+/* =========================================================
+   4. ALERT MESSAGES
+   ========================================================= */
+
+.app-content .cal-page .cal-alert {
+    padding: 14px 17px;
+    border-radius: 9px;
+    margin-bottom: 22px;
+
+    font-size: 0.9rem;
+    font-weight: 500;
+
+    border: 1px solid transparent;
+}
+
+.app-content .cal-page .cal-alert-success {
+    background: var(--cal-success-soft);
+    border-color: rgba(34, 197, 94, 0.3);
+    color: #86efac;
+}
+
+.app-content .cal-page .cal-alert-error,
+.app-content .cal-page .cal-alert-danger {
+    background: var(--cal-danger-soft);
+    border-color: rgba(239, 68, 68, 0.35);
+    color: #fca5a5;
+}
+
+body.light-theme .app-content .cal-page .cal-alert-success {
+    color: #15803d;
+}
+
+body.light-theme .app-content .cal-page .cal-alert-error,
+body.light-theme .app-content .cal-page .cal-alert-danger {
+    color: #b91c1c;
+}
+
+
+/* =========================================================
+   5. FILTER BAR
+   ========================================================= */
+
+.app-content .cal-page .cal-filters {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+
+    padding: 18px;
+    margin-bottom: 22px;
+
+    border-radius: 11px;
+    background: var(--cal-surface);
     border: 1px solid var(--cal-border);
-    background: #15131f;
+}
+
+.app-content .cal-page .cal-filters select,
+.app-content .cal-page .cal-filters input[type="text"] {
+    height: 42px;
+    padding: 0 13px;
+    margin: 0;
+
+    border-radius: 8px;
+    border: 1px solid var(--cal-border);
+
+    background: var(--cal-input);
     color: var(--cal-text);
-    font: inherit;
-}
-.cal-page select:focus,
-.cal-page input:focus { outline: 2px solid var(--cal-accent); outline-offset: 1px; }
 
-/* card + form */
-.cal-card {
-    background: var(--cal-bg-card);
+    font-family: inherit;
+    font-size: 0.9rem;
+    box-sizing: border-box;
+}
+
+.app-content .cal-page .cal-filters select {
+    width: auto;
+    min-width: 155px;
+}
+
+.app-content .cal-page .cal-filters input[type="text"] {
+    width: auto;
+    flex: 1 1 220px;
+    min-width: 190px;
+}
+
+
+/* =========================================================
+   6. MAIN CARD
+   ========================================================= */
+
+.app-content .cal-page .cal-card {
+    display: block;
+    width: 100%;
+
+    padding: 34px 36px;
+
+    background: var(--cal-surface);
     border: 1px solid var(--cal-border);
-    border-radius: 16px;
-    padding: 24px;
-    max-width: 640px;
-}
-.cal-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 18px; }
-.cal-field label { font-weight: 600; }
-.cal-check label { display: flex; align-items: center; gap: 8px; font-weight: 400; }
-.cal-error { color: var(--cal-danger); }
-.cal-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+    border-radius: 13px;
 
-/* table */
-.cal-table-wrap {
-    overflow-x: auto;
-    background: var(--cal-bg-card);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+
+    box-sizing: border-box;
+}
+
+body.light-theme .app-content .cal-page .cal-card {
+    background: #ffffff;
+    border-color: #e2e8f0;
+    box-shadow: 0 8px 25px rgba(15, 23, 42, 0.045);
+}
+
+
+/* =========================================================
+   7. FORM GRID
+   ========================================================= */
+
+.app-content .cal-page .cal-form-row,
+.app-content .cal-page .cal-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    gap: 22px;
+    margin-bottom: 24px;
+}
+
+.app-content .cal-page .cal-form-row .cal-field {
+    margin-bottom: 0;
+}
+
+
+/* =========================================================
+   8. FORM FIELDS
+   ========================================================= */
+
+.app-content .cal-page .cal-field {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+
+    margin-bottom: 23px;
+    min-width: 0;
+}
+
+.app-content .cal-page .cal-field label {
+    display: block;
+    margin: 0;
+
+    font-size: 0.88rem;
+    font-weight: 650;
+
+    color: var(--cal-text);
+}
+
+/* Input fields */
+.app-content .cal-page .cal-card input[type="text"],
+.app-content .cal-page .cal-card input[type="date"],
+.app-content .cal-page .cal-card select {
+    display: block;
+
+    width: 100%;
+    height: 46px;
+
+    padding: 0 14px;
+    margin: 0;
+
+    border-radius: 8px;
+    border: 1px solid var(--cal-border-strong);
+
+    background: var(--cal-input);
+    color: var(--cal-text);
+
+    font-family: inherit;
+    font-size: 0.9rem;
+
+    box-sizing: border-box;
+
+    transition: border-color 0.2s ease,
+                box-shadow 0.2s ease;
+}
+
+/* Focus */
+.app-content .cal-page .cal-card input:focus,
+.app-content .cal-page .cal-card select:focus {
+    outline: none;
+
+    border-color: var(--cal-primary);
+
+    box-shadow: 0 0 0 3px var(--cal-primary-soft);
+}
+
+/* Placeholder */
+.app-content .cal-page .cal-card input::placeholder {
+    color: var(--cal-muted);
+    opacity: 0.85;
+}
+
+/* Date icon */
+.app-content .cal-page .cal-card input[type="date"] {
+    color-scheme: dark;
+}
+
+body.light-theme .app-content .cal-page .cal-card input[type="date"] {
+    color-scheme: light;
+}
+
+
+/* =========================================================
+   9. CHECKBOX / TUITION OPTION
+   ========================================================= */
+
+.app-content .cal-page .cal-toggle,
+.app-content .cal-page .cal-check-box {
+    display: flex;
+    align-items: center;
+
+    padding: 17px 18px;
+    margin: 4px 0 25px;
+
+    border-radius: 9px;
     border: 1px solid var(--cal-border);
-    border-radius: 16px;
-}
-.cal-table { width: 100%; border-collapse: collapse; }
-.cal-table th,
-.cal-table td { padding: 14px 16px; text-align: left; border-bottom: 1px solid var(--cal-border); }
-.cal-table th { color: var(--cal-muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; }
-.cal-table tbody tr:last-child td { border-bottom: 0; }
-.cal-table tbody tr:hover { background: rgba(139,108,240,.07); }
-.cal-past { opacity: .55; }
-.cal-empty { text-align: center !important; color: var(--cal-muted); padding: 40px 16px !important; }
-.cal-col-actions { white-space: nowrap; text-align: right !important; }
 
-/* badges */
-.cal-badge {
+    background: var(--cal-input);
+
+    cursor: pointer;
+    user-select: none;
+
+    transition: border-color 0.2s ease,
+                background-color 0.2s ease;
+}
+
+.app-content .cal-page .cal-check-box:hover,
+.app-content .cal-page .cal-toggle:hover {
+    border-color: var(--cal-primary);
+    background: var(--cal-primary-soft);
+}
+
+.app-content .cal-page .cal-check-box label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    margin: 0;
+
+    cursor: pointer;
+
+    font-size: 0.88rem;
+    font-weight: 550;
+
+    color: var(--cal-text);
+}
+
+.app-content .cal-page .cal-toggle input[type="checkbox"],
+.app-content .cal-page .cal-check-box input[type="checkbox"] {
     display: inline-block;
-    padding: 3px 10px;
-    border-radius: 999px;
-    font-size: .8rem;
-    background: var(--cal-accent-soft);
-    color: #d8ccff;
+
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+
+    margin: 0;
+    padding: 0;
+
+    accent-color: var(--cal-primary);
+    cursor: pointer;
+
+    flex-shrink: 0;
 }
-.cal-badge-yes { background: rgba(63,178,127,.18); color: #7be0b3; }
-.cal-badge-no  { background: rgba(229,84,107,.15); color: #ff8fa1; }
 
-/* details (view page) */
-.cal-details { display: grid; grid-template-columns: 140px 1fr; gap: 14px 16px; margin: 0 0 24px; }
-.cal-details dt { color: var(--cal-muted); }
-.cal-details dd { margin: 0; }
+.app-content .cal-page .cal-toggle span,
+.app-content .cal-page .cal-check-box span {
+    font-size: 0.88rem;
+    font-weight: 500;
+    line-height: 1.5;
 
-@media (max-width: 640px) {
-    .cal-head { flex-direction: column; align-items: flex-start; }
-    .cal-details { grid-template-columns: 1fr; gap: 4px; }
+    color: var(--cal-text);
+}
+
+body.light-theme .app-content .cal-page .cal-check-box {
+    background: #f8fafc;
+    border-color: #e2e8f0;
+}
+
+
+/* =========================================================
+   10. VALIDATION ERRORS
+   ========================================================= */
+
+.app-content .cal-page .cal-error {
+    color: #fca5a5;
+    font-size: 0.8rem;
+    line-height: 1.4;
+    margin-top: 2px;
+}
+
+body.light-theme .app-content .cal-page .cal-error {
+    color: #dc2626;
+}
+
+
+/* =========================================================
+   11. FORM ACTION BUTTONS
+   ========================================================= */
+
+.app-content .cal-page .cal-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+
+    gap: 12px;
+    flex-wrap: wrap;
+
+    padding-top: 22px;
+    margin-top: 8px;
+
+    border-top: 1px solid var(--cal-border);
+}
+
+.app-content .cal-page .cal-actions .cal-btn {
+    min-width: 115px;
+    height: 43px;
+}
+
+.app-content .cal-page .cal-actions .cal-btn-primary {
+    min-width: 145px;
+    padding: 0 23px;
+}
+
+/* Cancel button */
+.app-content .cal-page .cal-actions a.cal-btn:not(.cal-btn-primary) {
+    background: transparent;
+    color: var(--cal-muted);
+}
+
+.app-content .cal-page .cal-actions a.cal-btn:not(.cal-btn-primary):hover {
+    color: var(--cal-text);
+    background: var(--cal-primary-soft);
+}
+
+
+/* =========================================================
+   12. HOLIDAY TABLE
+   ========================================================= */
+
+.app-content .cal-page .cal-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+
+    border-radius: 12px;
+    background: var(--cal-surface);
+    border: 1px solid var(--cal-border);
+
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.12);
+}
+
+.app-content .cal-page .cal-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0;
+}
+
+.app-content .cal-page .cal-table th,
+.app-content .cal-page .cal-table td {
+    padding: 15px 17px;
+    text-align: left;
+
+    border-bottom: 1px solid var(--cal-border);
+    vertical-align: middle;
+}
+
+.app-content .cal-page .cal-table th {
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+
+    color: var(--cal-muted);
+    background: var(--cal-surface-elevated);
+}
+
+.app-content .cal-page .cal-table td {
+    font-size: 0.88rem;
+    color: var(--cal-text);
+}
+
+.app-content .cal-page .cal-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.app-content .cal-page .cal-table tbody tr:hover {
+    background: var(--cal-primary-soft);
+}
+
+.app-content .cal-page .cal-past {
+    opacity: 0.55;
+}
+
+.app-content .cal-page .cal-empty {
+    text-align: center;
+    padding: 42px 16px;
+    color: var(--cal-muted);
+}
+
+.app-content .cal-page .cal-col-actions {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.app-content .cal-page .cal-col-actions > * + * {
+    margin-left: 6px;
+}
+
+
+/* =========================================================
+   13. HOLIDAY BADGES
+   ========================================================= */
+
+.app-content .cal-page .cal-badge {
+    display: inline-flex;
+    align-items: center;
+
+    padding: 5px 11px;
+    border-radius: 20px;
+
+    font-size: 0.76rem;
+    font-weight: 600;
+
+    background: var(--cal-primary-soft);
+    color: #c4b5fd;
+
+    white-space: nowrap;
+}
+
+.app-content .cal-page .cal-badge-yes {
+    background: var(--cal-success-soft);
+    color: #86efac;
+}
+
+.app-content .cal-page .cal-badge-no {
+    background: var(--cal-danger-soft);
+    color: #fca5a5;
+}
+
+body.light-theme .app-content .cal-page .cal-badge {
+    color: #5b21b6;
+}
+
+body.light-theme .app-content .cal-page .cal-badge-yes {
+    color: #15803d;
+}
+
+body.light-theme .app-content .cal-page .cal-badge-no {
+    color: #b91c1c;
+}
+
+
+/* =========================================================
+   14. HOLIDAY DETAILS
+   ========================================================= */
+
+.app-content .cal-page .cal-details {
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1fr);
+
+    gap: 16px 20px;
+    margin: 0 0 25px;
+}
+
+.app-content .cal-page .cal-details dt {
+    margin: 0;
+
+    font-size: 0.86rem;
+    font-weight: 600;
+
+    color: var(--cal-muted);
+}
+
+.app-content .cal-page .cal-details dd {
+    margin: 0;
+    font-size: 0.92rem;
+    color: var(--cal-text);
+}
+
+
+/* =========================================================
+   15. RESPONSIVE DESIGN
+   ========================================================= */
+
+@media (max-width: 700px) {
+
+    .app-content .cal-page,
+    .app-content .cal-page.cal-page-narrow {
+        width: 100%;
+        padding: 20px 14px 35px;
+    }
+
+    .app-content .cal-page .cal-card {
+        padding: 23px 18px;
+    }
+
+    .app-content .cal-page .cal-form-row,
+    .app-content .cal-page .cal-form-grid {
+        grid-template-columns: 1fr;
+        gap: 0;
+        margin-bottom: 0;
+    }
+
+    .app-content .cal-page .cal-head {
+        align-items: flex-start;
+        gap: 15px;
+        margin-bottom: 24px;
+    }
+
+    .app-content .cal-page .cal-head h1 {
+        font-size: 1.7rem;
+    }
+
+    .app-content .cal-page .cal-filters select,
+    .app-content .cal-page .cal-filters input[type="text"],
+    .app-content .cal-page .cal-filters .cal-btn {
+        width: 100%;
+    }
+
+    .app-content .cal-page .cal-actions {
+        flex-direction: column-reverse;
+        align-items: stretch;
+    }
+
+    .app-content .cal-page .cal-actions .cal-btn {
+        width: 100%;
+    }
+
+    .app-content .cal-page .cal-details {
+        grid-template-columns: 1fr;
+        gap: 6px;
+    }
+}
+
+
+/* =========================================================
+   16. TABLET
+   ========================================================= */
+
+@media (min-width: 701px) and (max-width: 1000px) {
+
+    .app-content .cal-page.cal-page-narrow {
+        max-width: 850px;
+        padding-left: 22px;
+        padding-right: 22px;
+    }
+
+    .app-content .cal-page .cal-card {
+        padding: 28px;
+    }
+}
+
+
+/* =========================================================
+   17. LARGE SCREENS
+   ========================================================= */
+
+@media (min-width: 1400px) {
+
+    .app-content .cal-page.cal-page-narrow {
+        max-width: 950px;
+    }
 }

@@ -1,240 +1,246 @@
 <?php
+require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/functions.php';
-require_once __DIR__ . '/site_language.php';
+require_once __DIR__ . '/role_check.php';
 
-$role = logged_in() ? (string) me()['role'] : '';
+if (!defined('CAL_DAY_TYPES')) {
+    define('CAL_DAY_TYPES', [
+        'Public Holiday',
+        'School Holiday',
+        'Replacement Day',
+        'Special Event',
+        'Exam Day',
+    ]);
+}
 
-$dashboard = match ($role) {
-    'admin'   => 'admin/dashboard.php',
-    'staff'   => 'tutor/dashboard.php',
-    'student' => 'student/dashboard.php',
-    default   => 'auth/login.php'
-};
+function cal_pdo(): PDO
+{
+    global $pdo;
+    if (!($pdo instanceof PDO)) {
+        throw new RuntimeException('Database connection ($pdo) is not initialized.');
+    }
+    return $pdo;
+}
 
-// Default navigation
-$items = [
-    ['Home', 'index.php', '⌂'],
-    ['Dashboard', $dashboard, '▦']
-];
+function cal_h(mixed $value): string
+{
+    return htmlspecialchars((string) ($value ?? ''), ENT_QUOTES, 'UTF-8');
+}
 
-// ========================================
-// ADMIN AND STAFF NAVIGATION
-// ========================================
-if ($role === 'admin' || $role === 'staff') {
+function cal_require_login(): void
+{
+    if (!logged_in()) {
+        $loginUrl = function_exists('url') ? url('auth/login.php') : '../auth/login.php';
+        header('Location: ' . $loginUrl);
+        exit;
+    }
+}
 
-    $items[] = [
-        'Students',
-        'student_management/index.php',
-        '♙'
+function cal_can_manage(): bool
+{
+    if (!logged_in()) {
+        return false;
+    }
+    $role = strtolower(trim((string) (me()['role'] ?? '')));
+    return $role === 'admin';
+}
+
+function cal_require_admin(): void
+{
+    cal_require_login();
+    if (!cal_can_manage()) {
+        cal_flash('error', 'Only admin accounts can perform this action.');
+        header('Location: index.php');
+        exit;
+    }
+}
+
+function cal_csrf_token(): string
+{
+    if (function_exists('csrf')) {
+        return (string) csrf();
+    }
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+    if (empty($_SESSION['csrf'])) {
+        $_SESSION['csrf'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf'];
+}
+
+function cal_csrf_check(?string $token): bool
+{
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+    $expected = cal_csrf_token();
+    return $token !== null && $token !== '' && hash_equals($expected, $token);
+}
+
+function cal_flash(string $type, string $message): void
+{
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+    $_SESSION['cal_flash'] = [
+        'type'    => $type,
+        'message' => $message,
+    ];
+}
+
+function cal_flash_set(string $type, string $message): void
+{
+    cal_flash($type, $message);
+}
+
+function cal_flash_get(): ?array
+{
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+    if (!empty($_SESSION['cal_flash'])) {
+        $flash = $_SESSION['cal_flash'];
+        unset($_SESSION['cal_flash']);
+        return $flash;
+    }
+    return null;
+}
+
+function cal_validate(array $input, int|string|null $ignoreId = null): array
+{
+    $pdo = cal_pdo();
+
+    $clean = [
+        'date'           => trim((string) ($input['date'] ?? '')),
+        'day_type'       => trim((string) ($input['day_type'] ?? '')),
+        'description'    => trim((string) ($input['description'] ?? '')),
+        'is_tuition_day' => !empty($input['is_tuition_day']) ? 1 : 0,
     ];
 
-    // Admin-only Management modules right under Students
-    if ($role === 'admin') {
-        $items[] = [
-            'Admin Management',
-            'admin_management/index.php',
-            '🛡'
-        ];
+    $errors = [];
 
-        $items[] = [
-            'Tutor Management',
-            'tutor_management/index.php',
-            '🗂'
-        ];
-
-        // Added Account Approvals for Admin
-        $items[] = [
-            'Account Approvals',
-            'admin/approve_accounts.php',
-            '✓'
-        ];
+    if ($clean['date'] === '') {
+        $errors['date'] = 'Please select a date.';
+    } elseif (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $clean['date']) || !strtotime($clean['date'])) {
+        $errors['date'] = 'Invalid date format.';
+    } else {
+        if ($ignoreId !== null) {
+            $stmt = $pdo->prepare("SELECT COUNT(*) FROM calendar_overrides WHERE `date` = ? AND override_id <> ?");
+            $stmt->execute([$clean['date'], $ignoreId]);
+        } else {
+            $stmt = $pdo->prepare("SELECT COUNT(*) FROM calendar_overrides WHERE `date` = ?");
+            $stmt->execute([$clean['date']]);
+        }
+        if ((int) $stmt->fetchColumn() > 0) {
+            $errors['date'] = 'A holiday or calendar entry already exists for this date.';
+        }
     }
 
-    $items[] = [
-        'Classes',
-        'class_management/index.php',
-        '▤'
-    ];
+    if ($clean['day_type'] === '' || !in_array($clean['day_type'], CAL_DAY_TYPES, true)) {
+        $errors['day_type'] = 'Please select a valid day type.';
+    }
 
-    $items[] = [
-        'Subjects',
-        'class_management/subjects.php',
-        '▥'
-    ];
+    if ($clean['description'] === '') {
+        $errors['description'] = 'Please enter a description.';
+    } elseif (mb_strlen($clean['description']) > 255) {
+        $errors['description'] = 'Description must be 255 characters or less.';
+    }
 
-    $items[] = [
-        'Timetable',
-        'class_management/timetable.php',
-        '◷'
-    ];
+    return [$errors, $clean];
 }
 
-// ========================================
-// ADMIN ATTENDANCE
-// ========================================
-if ($role === 'admin') {
-    $items[] = [
-        'Attendance Overview',
-        'admin/attendance.php',
-        '▦'
-    ];
-        $items[] = [
-        'Attendance Records',
-        'attendance/index.php',
-        '▤'
-    ];
+function cal_find(int|string $id): ?array
+{
+    $pdo = cal_pdo();
+    $stmt = $pdo->prepare("SELECT * FROM calendar_overrides WHERE override_id = ? LIMIT 1");
+    $stmt->execute([$id]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    return $row ?: null;
 }
 
-// ========================================
-// STAFF / TEACHER NAVIGATION
-// ========================================
-if ($role === 'staff') {
-
-    $items[] = [
-        'Attendance Management',
-        'tutor/attendance.php',
-        '▦'
-    ];
-        $items[] = [
-        'Attendance Records',
-        'attendance/index.php',
-        '▤'
-    ];
+function cal_create(array $data): int
+{
+    $pdo = cal_pdo();
+    $stmt = $pdo->prepare("
+        INSERT INTO calendar_overrides (`date`, day_type, description, is_tuition_day)
+        VALUES (?, ?, ?, ?)
+    ");
+    $stmt->execute([
+        $data['date'],
+        $data['day_type'],
+        $data['description'],
+        !empty($data['is_tuition_day']) ? 1 : 0,
+    ]);
+    return (int) $pdo->lastInsertId();
 }
 
-// ========================================
-// STUDENT NAVIGATION
-// ========================================
-if ($role === 'student') {
-
-    $items[] = [
-        'Mark Attendance',
-        'student/attendance.php',
-        '✓'
-    ];
-        $items[] = [
-        'My Attendance',
-        'attendance/index.php',
-        '▤'
-    ];
+function cal_update(int|string $id, array $data): bool
+{
+    $pdo = cal_pdo();
+    $stmt = $pdo->prepare("
+        UPDATE calendar_overrides
+        SET `date` = ?, day_type = ?, description = ?, is_tuition_day = ?
+        WHERE override_id = ?
+    ");
+    return $stmt->execute([
+        $data['date'],
+        $data['day_type'],
+        $data['description'],
+        !empty($data['is_tuition_day']) ? 1 : 0,
+        $id,
+    ]);
 }
 
-// ========================================
-// LEAVE & ABSENCE (Module 6)
-// ========================================
-if ($role === 'admin' || $role === 'staff' || $role === 'student') {
-    $items[] = [
-        'Leave',
-        'leave/index.php',
-        '✉'
-    ];
+function cal_delete(int|string $id): bool
+{
+    $pdo = cal_pdo();
+    $stmt = $pdo->prepare("DELETE FROM calendar_overrides WHERE override_id = ?");
+    return $stmt->execute([$id]);
 }
 
-// ========================================
-// ROLE-BASED PROFILE NAVIGATION
-// ========================================
-if ($role === 'admin') {
-    $items[] = ['My Profile', 'admin/profile.php', '👤'];
-} elseif ($role === 'staff') {
-    $items[] = ['My Profile', 'tutor/profile.php', '👤'];
-} elseif ($role === 'student') {
-    $items[] = ['My Profile', 'student_management/view_student.php?id=' . urlencode(me()['student_id'] ?? ''), '👤'];
+function cal_list(array $filters = []): array
+{
+    $pdo = cal_pdo();
+
+    $sql = "SELECT * FROM calendar_overrides WHERE 1=1";
+    $params = [];
+
+    if (!empty($filters['year'])) {
+        $sql .= " AND YEAR(`date`) = ?";
+        $params[] = (int) $filters['year'];
+    }
+
+    if (!empty($filters['type'])) {
+        $sql .= " AND day_type = ?";
+        $params[] = (string) $filters['type'];
+    }
+
+    if (!empty($filters['q'])) {
+        $sql .= " AND description LIKE ?";
+        $params[] = '%' . $filters['q'] . '%';
+    }
+
+    $sql .= " ORDER BY `date` ASC";
+
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
-// ========================================
-// GUEST NAVIGATION
-// ========================================
-if (!$role) {
+function cal_years(): array
+{
+    $pdo = cal_pdo();
+    $rows = $pdo->query("
+        SELECT DISTINCT YEAR(`date`) AS y
+        FROM calendar_overrides
+        ORDER BY y DESC
+    ")->fetchAll(PDO::FETCH_COLUMN);
 
-    $items[] = [
-        'Features',
-        'index.php#features',
-        '✧'
-    ];
-
-    $items[] = [
-        'About',
-        'index.php#about',
-        'ⓘ'
-    ];
+    $years = array_map('intval', array_filter($rows));
+    $currentYear = (int) date('Y');
+    if (!in_array($currentYear, $years, true)) {
+        array_unshift($years, $currentYear);
+    }
+    return $years;
 }
-
-// ========================================
-// LOGIN / LOGOUT
-// ========================================
-$items[] = [
-    $role ? 'Logout' : 'Sign In',
-    $role ? 'auth/logout.php' : 'auth/login.php',
-    $role ? '↪' : '→'
-];
-
-// ========================================
-// DETECT CURRENT PAGE
-// ========================================
-$currentPath = parse_url(
-    $_SERVER['REQUEST_URI'] ?? '',
-    PHP_URL_PATH
-) ?: '';
-
-?>
-
-<!-- ======================================
-     FLOATING LEFT NAVIGATION
-======================================= -->
-
-<aside
-    class="floating-nav"
-    id="floating-navigation"
-    aria-label="Main navigation"
-    data-floating-nav>
-
-    <nav class="floating-nav-links">
-
-        <?php foreach ($items as [$label, $path, $symbol]): ?>
-
-            <?php
-
-            $targetPath = parse_url(
-                url($path),
-                PHP_URL_PATH
-            ) ?: '';
-
-            $isActive = (
-                $currentPath === $targetPath
-                && !in_array(
-                    $label,
-                    [
-                        'Logout',
-                        'Sign In',
-                        'Features',
-                        'About'
-                    ],
-                    true
-                )
-            );
-
-            ?>
-
-            <a
-                class="float-link<?= $isActive ? ' active' : '' ?>"
-                href="<?= h(url($path)) ?>"
-                title="<?= h($label) ?>"
-                <?= $isActive ? 'aria-current="page"' : '' ?>>
-
-                <span
-                    class="float-icon"
-                    aria-hidden="true">
-                    <?= h($symbol) ?>
-                </span>
-
-                <span class="float-label">
-                    <?= h($label) ?>
-                </span>
-
-            </a>
-
-        <?php endforeach; ?>
-
-    </nav>
-
-</aside>

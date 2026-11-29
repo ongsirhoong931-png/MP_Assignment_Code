@@ -1,3 +1,4 @@
+
 <?php
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/site_language.php';
@@ -48,6 +49,14 @@ if ($role === 'admin') {
 
     <link rel="stylesheet"
           href="<?= h(url('assets/css/responsive.css')) ?>">
+          <?php if (!empty($extraStylesheet)): ?>
+    <link rel="stylesheet" href="<?= h($extraStylesheet) ?>">
+<?php endif; ?>
+
+    <!-- Academic Calendar CSS -->
+    <link rel="stylesheet"
+          href="<?= h(url('assets/css/calendar.css')) ?>?v=4">
+
 </head>
 
 <body>

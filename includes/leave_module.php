@@ -42,11 +42,12 @@ const LV_LATE_DAYS = 14;       // how far back a leave may start
 const LV_AHEAD_DAYS = 180;     // how far ahead a leave may end
 
 // Language is chosen before any page output.
+/** @var PDO $pdo */
 lang_init($pdo);
 
 
 /* =========================================================
-1. LABELS
+   1. LABELS
    ========================================================= */
 
 function lv_type_label(string $type): string
@@ -76,7 +77,7 @@ function lv_days(string $start, string $end): int
 
 
 /* =========================================================
-2. WHO IS WHO
+   2. WHO IS WHO
    ========================================================= */
 
 /** The logged-in student or staff member (admins have no leave). */
@@ -110,7 +111,7 @@ function lv_is_owner(PDO $pdo, array $leave): bool
         && $me['id'] === $leave['applicant_id'];
 }
 
-/** @string[] class ids of one student */
+/** @return string[] class ids of one student */
 function lv_student_class_ids(PDO $pdo, string $studentId): array
 {
     $stmt = $pdo->prepare(
@@ -157,7 +158,7 @@ function lv_is_reviewer(): bool
 
 
 /* =========================================================
-3. READING LEAVE APPLICATIONS
+   3. READING LEAVE APPLICATIONS
    ========================================================= */
 
 const LV_FROM = "
@@ -311,7 +312,7 @@ function lv_person_name(PDO $pdo, ?string $id): string
 
 
 /* =========================================================
-4. CHECKING AND WRITING
+   4. CHECKING AND WRITING
    ========================================================= */
 
 /** leave_id is VARCHAR(12): "LV" + 10 characters. */
@@ -430,7 +431,7 @@ function lv_reject_reason(PDO $pdo, string $leaveId): ?string
 
 
 /* =========================================================
-5. MEDICAL CERTIFICATE (file upload)
+   5. MEDICAL CERTIFICATE (file upload)
    ========================================================= */
 
 function lv_mc_dir(): string
@@ -533,7 +534,7 @@ function lv_delete_mc(?string $stored): void
 
 
 /* =========================================================
-6. UPDATE ATTENDANCE FROM APPROVED LEAVE
+   6. UPDATE ATTENDANCE FROM APPROVED LEAVE
    ========================================================= */
 
 function lv_sync_attendance(PDO $pdo, array $leave): array
@@ -662,7 +663,7 @@ function lv_sync_message(array $c): string
 
 
 /* =========================================================
-7. SCREEN HELPERS
+   7. SCREEN HELPERS
    ========================================================= */
 
 function lv_nav(string $active = ''): void
@@ -739,7 +740,7 @@ function lv_pager(int $total, int $page, array $query): string
 
 
 /* =========================================================
-8. WHAT THE OWNER / REVIEWER MAY DO WITH A LEAVE
+   8. WHAT THE OWNER / REVIEWER MAY DO WITH A LEAVE
    ========================================================= */
 
 function lv_can_edit(PDO $pdo, array $leave): bool

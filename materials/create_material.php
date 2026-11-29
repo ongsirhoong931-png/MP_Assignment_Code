@@ -1,4 +1,3 @@
-
 <?php
 require_once __DIR__ . '/../includes/material_functions.php';
 
@@ -30,10 +29,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
 
         } catch (Throwable $e) {
-
             error_log('Create Material Error: ' . $e->getMessage());
-
-            $errors[] = 'Unable to create material. Please check the database.';
+            $errors[] = 'Unable to create material: ' . $e->getMessage();
         }
     }
 }
@@ -118,7 +115,7 @@ mat_css();
 
                         <option
                             value="<?= h($subject['subject_id']) ?>"
-                            <?= ($m['subject_id'] ?? '') == $subject['subject_id'] ? 'selected' : '' ?>
+                            <?= (string)($m['subject_id'] ?? '') === (string)$subject['subject_id'] ? 'selected' : '' ?>
                         >
                             <?= h($subject['subject_code'] . ' - ' . $subject['subject_name']) ?>
                         </option>
@@ -141,7 +138,7 @@ mat_css();
 
                         <option
                             value="<?= h($class['class_id']) ?>"
-                            <?= ($m['class_id'] ?? '') == $class['class_id'] ? 'selected' : '' ?>
+                            <?= (string)($m['class_id'] ?? '') === (string)$class['class_id'] ? 'selected' : '' ?>
                         >
                             <?= h(
                                 $class['grade_level'] . ' ' .
