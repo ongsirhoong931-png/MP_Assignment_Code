@@ -4,9 +4,38 @@ require_once __DIR__ . '/../includes/leave_module.php';
 allow_roles('admin', 'staff');
 
 $classId = trim((string) ($_GET['class_id'] ?? $_POST['class_id'] ?? ''));
-if ($classId !== '' && !isset(am_classes($pdo)[$classId])) {
-    $classId = '';
+
+// Load classes based on role: Admins see all classes, Tutors only see their assigned classes
+if (am_is_admin()) {
+    $classes = $pdo->query("
+        SELECT class_id, grade_level, section
+        FROM classes
+        ORDER BY class_id
+    ")->fetchAll(PDO::FETCH_ASSOC);
+} else {
+    $staffClasses = am_classes($pdo);
+    $classes = [];
+    foreach ($staffClasses as $cId => $cName) {
+        $stmt = $pdo->prepare("SELECT class_id, grade_level, section FROM classes WHERE class_id = ?");
+        $stmt->execute([$cId]);
+        if ($cls = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $classes[] = $cls;
+        }
+    }
 }
+
+// Validate class selection access for tutors
+if ($classId !== '' && !am_is_admin() && !isset(am_classes($pdo)[$classId])) {
+    $classId = '';
+    am_flash('You do not have permission to manage this class.', 'error');
+} elseif ($classId !== '' && am_is_admin()) {
+    $check = $pdo->prepare("SELECT 1 FROM classes WHERE class_id = ?");
+    $check->execute([$classId]);
+    if (!$check->fetchColumn()) {
+        $classId = '';
+    }
+}
+
 $students = $classId !== '' ? am_students_in_class($pdo, $classId) : [];
 
 /* ---------- Actions ---------- */
@@ -14,8 +43,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_post();
     $action = (string) ($_POST['action'] ?? '');
 
-    /* Feature 10: bring attendance up to date for every approved student leave. */
-    if ($action === 'sync_all') {
+    // Security check for staff trying to post to an unassigned class
+    if (am_is_staff() && $classId !== '' && !isset(am_classes($pdo)[$classId])) {
+        am_flash('Unauthorized action for this class.', 'error');
+        go('leave/approved_absence.php');
+    }
+
+    if ($action === 'sync_all' && am_is_admin()) {
         $sum = ['added' => 0, 'changed' => 0, 'kept' => 0];
 
         try {
@@ -36,7 +70,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         go('leave/approved_absence.php');
     }
 
-    /* Feature 9: record absences that were approved in advance. */
     $picked = array_values(array_unique(array_map('strval', (array) ($_POST['student_ids'] ?? []))));
     $inClass = array_column($students, 'student_name', 'student_id');
     $start = am_parse_date($_POST['start_date'] ?? '');
@@ -60,7 +93,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $by = lv_reviewer_id($pdo);
 
         foreach ($picked as $studentId) {
-            // Date rules and overlap check are the same as for a normal leave.
             if (lv_check_dates($pdo, 'Student', $studentId, $start, $end) !== null) {
                 $skipped[] = $inClass[$studentId];
                 continue;
@@ -128,49 +160,82 @@ $max = date('Y-m-d', strtotime('+' . LV_AHEAD_DAYS . ' days'));
 <h1><?= h(t('lv.pre.title')) ?></h1>
 <p class="am-note"><?= h(t('lv.pre.note')) ?></p>
 
-<form method="get" class="am-filters">
-    <label><?= h(t('lv.f.class')) ?> <?= am_class_select($pdo, 'class_id', $classId) ?></label>
-    <button type="submit"><?= h(t('lv.btn.load')) ?></button>
+<form method="get" class="am-filters" style="display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 24px;">
+    <div>
+        <label style="display: block; margin-bottom: 4px; font-size: 14px;"><?= h(t('lv.f.class')) ?></label>
+        <div style="height: 42px; display: flex; align-items: center;">
+            <input
+                type="text"
+                name="class_id"
+                list="classes_list"
+                placeholder="Search or select class..."
+                value="<?= h($classId) ?>"
+                style="height: 42px; box-sizing: border-box; margin-top: 0;"
+                required
+            >
+            <datalist id="classes_list">
+                <?php foreach ($classes as $c): ?>
+                    <option value="<?= h($c['class_id']) ?>">
+                        <?= h($c['grade_level'] . ' - ' . $c['section']) ?>
+                    </option>
+                <?php endforeach; ?>
+            </datalist>
+        </div>
+    </div>
+    <div style="display: flex; gap: 8px;">
+        <button type="submit" style="height: 42px; padding: 0 20px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;"><?= h(t('lv.btn.load')) ?></button>
+        <?php if ($classId !== ''): ?>
+            <a href="approved_absence.php" class="button button-outline" style="height: 42px; padding: 0 20px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; text-decoration: none;">Clear</a>
+        <?php endif; ?>
+    </div>
 </form>
 
 <?php if ($classId !== '' && $students): ?>
-<form method="post" class="am-card lv-form">
+<form method="post" class="am-card lv-form" style="margin-bottom: 24px; padding: 20px;">
     <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
     <input type="hidden" name="class_id" value="<?= h($classId) ?>">
 
-    <p><b><?= h(t('lv.pre.students')) ?></b></p>
-    <div class="lv-students">
+    <p style="margin-bottom: 12px;"><b><?= h(t('lv.pre.students')) ?></b></p>
+    <div class="lv-students" style="max-height: 200px; overflow-y: auto; border: 1px solid var(--border-color, #333); padding: 12px; border-radius: 6px; margin-bottom: 16px;">
         <?php foreach ($students as $s): ?>
-            <label>
+            <label style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px; cursor: pointer;">
                 <input type="checkbox" name="student_ids[]" value="<?= h($s['student_id']) ?>">
                 <?= h($s['student_id'] . ' - ' . $s['student_name']) ?>
             </label>
         <?php endforeach; ?>
     </div>
 
-    <label><?= h(t('lv.f.start')) ?>
-        <input type="date" name="start_date" required min="<?= h($min) ?>" max="<?= h($max) ?>">
-    </label>
-    <label><?= h(t('lv.f.end')) ?>
-        <input type="date" name="end_date" required min="<?= h($min) ?>" max="<?= h($max) ?>">
-    </label>
-    <label><?= h(t('lv.f.reason')) ?>
-        <textarea name="reason" required minlength="5" maxlength="500"
-                  placeholder="<?= h(t('lv.pre.placeholder')) ?>"></textarea>
-    </label>
+    <div style="display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 16px;">
+        <div>
+            <label style="display: block; margin-bottom: 4px; font-size: 14px;"><?= h(t('lv.f.start')) ?></label>
+            <input type="date" name="start_date" required min="<?= h($min) ?>" max="<?= h($max) ?>" style="height: 42px; box-sizing: border-box; margin-top: 0;">
+        </div>
+        <div>
+            <label style="display: block; margin-bottom: 4px; font-size: 14px;"><?= h(t('lv.f.end')) ?></label>
+            <input type="date" name="end_date" required min="<?= h($min) ?>" max="<?= h($max) ?>" style="height: 42px; box-sizing: border-box; margin-top: 0;">
+        </div>
+    </div>
 
-    <button type="submit" name="action" value="record"><?= h(t('lv.pre.submit')) ?></button>
+    <div style="margin-bottom: 16px;">
+        <label style="display: block; margin-bottom: 4px; font-size: 14px;"><?= h(t('lv.f.reason')) ?></label>
+        <textarea name="reason" required minlength="5" maxlength="500"
+                  placeholder="<?= h(t('lv.pre.placeholder')) ?>" style="width: 100%; height: 80px; box-sizing: border-box; padding: 8px; background: inherit; color: inherit; border: 1px solid var(--border-color, #333); border-radius: 6px;"></textarea>
+    </div>
+
+    <button type="submit" name="action" value="record" style="height: 42px; padding: 0 24px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;"><?= h(t('lv.pre.submit')) ?></button>
 </form>
 <?php elseif ($classId !== ''): ?>
     <p><?= h(t('lv.pre.no_students')) ?></p>
 <?php endif; ?>
 
+<?php if (am_is_admin()): ?>
 <h2><?= h(t('lv.sync.title')) ?></h2>
 <p class="am-note"><?= h(t('lv.sync.note')) ?></p>
-<form method="post">
+<form method="post" style="margin-bottom: 24px;">
     <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-    <button type="submit" name="action" value="sync_all"><?= h(t('lv.sync.button')) ?></button>
+    <button type="submit" name="action" value="sync_all" style="height: 42px; padding: 0 24px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;"><?= h(t('lv.sync.button')) ?></button>
 </form>
+<?php endif; ?>
 
 <h2><?= h(t('lv.pre.recent')) ?></h2>
 <div class="table-wrap">
@@ -181,7 +246,7 @@ $max = date('Y-m-d', strtotime('+' . LV_AHEAD_DAYS . ' days'));
     </thead>
     <tbody>
     <?php if (!$recent): ?>
-        <tr><td colspan="4"><?= h(t('lv.none')) ?></td></tr>
+        <tr><td colspan="4" class="empty-table"><?= h(t('lv.none')) ?></td></tr>
     <?php endif; ?>
     <?php foreach ($recent as $l): ?>
         <tr>

@@ -93,19 +93,35 @@ am_nav('history');
 <h1><?= h($pageTitle) ?></h1>
 
 <?php if (!am_is_student()): ?>
-<form method="get" class="am-filters">
-    <label>Student
-        <select name="student_id">
-            <option value="">Select a student</option>
-            <?php foreach ($choices as $c): ?>
-                <option value="<?= h($c['student_id']) ?>"
-                    <?= $c['student_id'] === $studentId ? 'selected' : '' ?>>
-                    <?= h($c['student_id'] . ' - ' . $c['student_name']) ?>
-                </option>
-            <?php endforeach; ?>
-        </select>
-    </label>
-    <button type="submit">Show history</button>
+<form method="get" class="am-filters" style="display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 24px;">
+    <div>
+        <label style="display: block; margin-bottom: 4px; font-size: 14px;">Student</label>
+        <div style="height: 42px; display: flex; align-items: center;">
+            <input
+                type="text"
+                name="student_id"
+                list="students_list"
+                placeholder="Search or select student..."
+                value="<?= h($studentId) ?>"
+                style="height: 42px; box-sizing: border-box; margin-top: 0; min-width: 260px;"
+                required
+            >
+            <datalist id="students_list">
+                <?php foreach ($choices as $c): ?>
+                    <option value="<?= h($c['student_id']) ?>">
+                        <?= h($c['student_id'] . ' - ' . $c['student_name']) ?>
+                    </option>
+                <?php endforeach; ?>
+            </datalist>
+        </div>
+    </div>
+
+    <div style="display: flex; gap: 8px;">
+        <button type="submit" style="height: 42px; padding: 0 20px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;">Show history</button>
+        <?php if ($studentId !== ''): ?>
+            <a href="attendance_history.php" class="button button-outline" style="height: 42px; padding: 0 20px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; text-decoration: none;">Clear</a>
+        <?php endif; ?>
+    </div>
 </form>
 <?php endif; ?>
 

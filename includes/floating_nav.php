@@ -135,6 +135,17 @@ if ($role === 'admin' || $role === 'staff' || $role === 'student') {
 }
 
 // ========================================
+// STUDY MATERIAL
+// ========================================
+if ($role === 'admin' || $role === 'staff' || $role === 'student') {
+    $items[] = [
+        'Study Material',
+        'materials/index.php',
+        '▥'
+    ];
+}
+
+// ========================================
 // ROLE-BASED PROFILE NAVIGATION
 // ========================================
 if ($role === 'admin') {

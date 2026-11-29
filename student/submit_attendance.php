@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/attendance_functions.php';
+require_once __DIR__ . '/../includes/attendance_module.php';
 
 att_require_role('student');
 
@@ -18,32 +19,9 @@ if (empty($studentId)) {
     $studentId = (string) ($stmtAcc->fetchColumn() ?: '');
 }
 
-$sessionId = filter_input(
-    INPUT_POST,
-    'session_id',
-    FILTER_VALIDATE_INT
-);
+$code = $_POST['attendance_code'] ?? '';
 
 try {
-
-    if (!$sessionId) {
-        throw new RuntimeException('Invalid attendance request.');
-    }
-
-    // Verify that the student is enrolled in the class.
-    $session = att_student_session(
-        $pdo,
-        $sessionId,
-        $studentId
-    );
-
-    if (!$session) {
-        throw new RuntimeException(
-            'You are not enrolled in this class.'
-        );
-    }
-
-    $code = $_POST['attendance_code'] ?? '';
 
     if (!is_string($code) ||
         !preg_match('/^[0-9]{6}$/D', $code)) {
@@ -61,7 +39,6 @@ try {
               NOW(), INTERVAL 15 MINUTE
           )
     ");
-
     $stmt->execute([$studentId]);
 
     if ((int) $stmt->fetchColumn() >= 5) {
@@ -70,63 +47,78 @@ try {
         );
     }
 
-    // Record the attempt before checking the code.
+    // Find the open session matching the 6-digit attendance code
     $stmt = $pdo->prepare("
-        INSERT INTO attendance_attempts (student_id, session_id, attendance_method)
-        VALUES (?, ?, 'code')
-    ");
-
-    $stmt->execute([$studentId, $sessionId]);
-
-    if (!hash_equals(att_code($session), $code)) {
-        throw new RuntimeException(
-            'Incorrect attendance code.'
-        );
-    }
-
-    $pdo->beginTransaction();
-
-    // Lock session while validating its current state.
-    $stmt = $pdo->prepare("
-        SELECT s.status, l.starts_at, l.ends_at
+        SELECT s.session_id, s.status, l.starts_at, l.ends_at, l.class_id, l.lesson_date, l.schedule_id, s.generated_by_staff_id
         FROM attendance_sessions s
         JOIN attendance_lessons l
             ON l.lesson_id = s.lesson_id
-        WHERE s.session_id = ?
-        FOR UPDATE
+        WHERE s.attendance_code = ? AND s.status = 'open'
+        LIMIT 1
     ");
+    $stmt->execute([$code]);
+    $session = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    $stmt->execute([$sessionId]);
-    $locked = $stmt->fetch(PDO::FETCH_ASSOC);
+    // Record the attempt
+    $attLogStmt = $pdo->prepare("
+        INSERT INTO attendance_attempts (student_id, session_id, attendance_method)
+        VALUES (?, ?, 'code')
+    ");
+    $attLogStmt->execute([$studentId, $session ? $session['session_id'] : null]);
 
-    if (!$locked || $locked['status'] !== 'open') {
+    if (!$session) {
         throw new RuntimeException(
-            'Teacher has not opened attendance.'
+            'Incorrect attendance code or session is not open.'
         );
     }
 
-    if (!att_within_window($locked)) {
+    $sessionId = (int) $session['session_id'];
+
+    // Verify that the student is enrolled in the class.
+    $studentSessionCheck = att_student_session(
+        $pdo,
+        $sessionId,
+        $studentId
+    );
+
+    if (!$studentSessionCheck) {
+        throw new RuntimeException(
+            'You are not enrolled in this class.'
+        );
+    }
+
+    if (!att_within_window($session)) {
         throw new RuntimeException(
             'Attendance submission window has expired.'
         );
     }
 
-    // Insert into attendance_submissions (or attendance_records based on your schema setup)
+    $pdo->beginTransaction();
+
+    // 1. Insert or update attendance_submissions safely using ON DUPLICATE KEY
     $stmt = $pdo->prepare("
         INSERT INTO attendance_submissions
-            (
-                session_id,
-                student_id,
-                attendance_status,
-                attendance_method
-            )
+            (session_id, student_id, attendance_status, attendance_method)
         VALUES (?, ?, 'Present', 'code')
+        ON DUPLICATE KEY UPDATE attendance_status = 'Present', attendance_method = 'code'
     ");
+    $stmt->execute([$sessionId, $studentId]);
 
-    $stmt->execute([
-        $sessionId,
-        $studentId
-    ]);
+    // 2. Synchronize and Upsert directly into attendance_records as 'Present'
+    $classId = $session['class_id'];
+    $date = date('Y-m-d', strtotime($session['lesson_date'] ?? $session['starts_at']));
+    $scheduleId = $session['schedule_id'] ?? null;
+    $staffId = $session['generated_by_staff_id'] ?? null;
+
+    am_upsert(
+        $pdo,
+        $studentId,
+        $classId,
+        $date,
+        'Present',
+        $scheduleId,
+        $staffId
+    );
 
     $pdo->commit();
 
@@ -141,22 +133,14 @@ try {
         $pdo->rollBack();
     }
 
-    if ($e instanceof PDOException
-        && $e->getCode() === '23000') {
-        att_message(
-            'You have already marked attendance for this class.',
-            'error'
-        );
-    } else {
-        error_log('Attendance submission: ' . $e->getMessage());
+    error_log('Attendance submission: ' . $e->getMessage());
 
-        att_message(
-            $e instanceof RuntimeException
-                ? $e->getMessage()
-                : 'Unable to mark attendance.',
-            'error'
-        );
-    }
+    att_message(
+        $e instanceof RuntimeException
+            ? $e->getMessage()
+            : 'Unable to mark attendance.',
+        'error'
+    );
 }
 
 att_redirect('student/attendance.php');

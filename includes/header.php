@@ -6,9 +6,26 @@ $role = logged_in() ? (string) me()['role'] : '';
 
 // Determine profile link based on user role
 $profileUrl = '#';
-if ($role === 'admin') {$profileUrl = url('admin/profile.php');
-} elseif ($role === 'staff') {$profileUrl = url('tutor/profile.php');
-} elseif ($role === 'student') {$studentId = me()['student_id'] ?? '';
+if ($role === 'admin') {
+    $profileUrl = url('admin/profile.php');
+} elseif ($role === 'staff') {
+    $profileUrl = url('tutor/profile.php');
+} elseif ($role === 'student') {
+    $studentId = '';
+    if (function_exists('am_student_id') && isset($pdo)) {
+        $studentId = (string) am_student_id($pdo);
+    }
+    if ($studentId === '' && isset(me()['student_id'])) {
+        $studentId = (string) me()['student_id'];
+    }
+    if ($studentId === '' && isset($pdo)) {
+        $userId = me()['user_id'] ?? me()['id'] ?? '';
+        if ($userId !== '') {
+            $stmt = $pdo->prepare("SELECT student_id FROM user_accounts WHERE user_id = ? LIMIT 1");
+            $stmt->execute([$userId]);
+            $studentId = (string) ($stmt->fetchColumn() ?: '');
+        }
+    }
     $profileUrl = url('student_management/view_student.php?id=' . urlencode($studentId));
 }
 ?>
@@ -23,7 +40,7 @@ if ($role === 'admin') {$profileUrl = url('admin/profile.php');
 
     <title>
         <?= h($pageTitle ?? APP_NAME) ?>
-- <?= h(APP_NAME) ?>
+        - <?= h(APP_NAME) ?>
     </title>
 
     <link rel="stylesheet"

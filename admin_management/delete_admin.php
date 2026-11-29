@@ -22,7 +22,7 @@ if (!$admin) {
 }
 
 // Prevent deleting your own currently logged-in account
-if (me()['admin_id'] === $id || (isset(me()['id']) && me()['id'] === $id)) {
+if ((me()['admin_id'] ?? '') === $id || (isset(me()['id']) && me()['id'] === $id)) {
     notice('You cannot delete your own currently active administrator account.');
     go('admin_management/index.php');
 }

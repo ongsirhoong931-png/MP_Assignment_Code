@@ -1,4 +1,92 @@
 /* =========================================
+   STUDENT ENROLLMENT CONTAINER & ITEMS
+   ========================================= */
+
+#studentListContainer {
+    max-height: 220px;
+    overflow-y: auto;
+    border: 1px solid var(--border-color, #333);
+    padding: 12px;
+    border-radius: 6px;
+    margin-bottom: 20px;
+}
+
+#studentListContainer .student-item {
+    display: flex !important;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    margin-bottom: 8px;
+    padding: 8px 12px;
+    box-sizing: border-box;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+#studentListContainer .student-item span {
+    flex: 1;
+}
+
+#studentListContainer .student-item input[type="checkbox"] {
+    width: 18px !important;
+    height: 18px;
+    flex: 0 0 18px;
+    margin: 0 4px 0 16px;
+    cursor: pointer;
+    margin-left: auto;
+}
+
+#studentListContainer .student-item:hover {
+    background: rgba(128, 100, 210, 0.12);
+}
+
+/* =========================================
+   EDIT STUDENT / EDIT ADMIN PAGE
+   ========================================= */
+
+.edit-page-container {
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+.edit-page-heading {
+    margin-bottom: 24px;
+}
+
+.edit-page-heading h1 {
+    margin: 0;
+}
+
+.edit-page-heading p {
+    margin: 4px 0 0;
+}
+
+.edit-page-container .panel {
+    padding: 28px;
+}
+
+.edit-page-container .form-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+.edit-page-container .form-actions button,
+.edit-page-container .form-actions a {
+    flex: 1;
+    text-align: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+@media (max-width: 600px) {
+    .edit-page-container .form-actions {
+        flex-direction: column;
+    }
+}
+
+/* =========================================
    TUITION ATTENDANCE MANAGEMENT SYSTEM
    DARK FLOATING NAVIGATION - DESIGN 4
    ========================================= */
@@ -1010,6 +1098,458 @@ body.light-mode textarea {
 }
 
 /* =========================================
+   PAGE HEADER, TOOLBAR & SEARCH SYSTEM
+   ========================================= */
+
+.page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.page-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.search-form {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin: 0;
+}
+
+.search-input {
+    margin-bottom: 0;
+    width: 240px;
+    height: 42px;
+    box-sizing: border-box;
+}
+
+.search-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    margin: 0;
+    flex-shrink: 0;
+    box-sizing: border-box;
+}
+
+.search-reset {
+    height: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    padding: 0 16px;
+    flex-shrink: 0;
+    box-sizing: border-box;
+}
+
+.empty-table {
+    text-align: center;
+    padding: 20px;
+}
+
+.delete-link {
+    color: #ff6b6b;
+    font-weight: 500;
+}
+
+/* =========================================
+   CLASS MANAGEMENT SEARCH & LAYOUT
+   ========================================= */
+
+.class-search-form {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin: 0;
+    width: auto;
+}
+
+.class-search-input {
+    width: 240px;
+    max-width: 100%;
+    min-width: 0;
+    height: 42px !important;
+    min-height: 42px !important;
+    padding: 0 14px !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+}
+
+.class-search-button {
+    width: 42px !important;
+    min-width: 42px !important;
+    height: 42px !important;
+    min-height: 42px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    flex-shrink: 0;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer;
+}
+
+.class-search-button svg {
+    display: block;
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+}
+
+.class-search-reset {
+    height: 42px !important;
+    min-height: 42px !important;
+    padding: 0 16px !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    flex-shrink: 0;
+    white-space: nowrap;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+.class-page-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.class-page-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.class-actions {
+    white-space: nowrap;
+}
+
+/* =========================================
+   ASSIGN TUTOR MODULE STYLES
+   ========================================= */
+
+.assign-tutor-container {
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+.assign-tutor-header {
+    margin-bottom: 24px;
+}
+
+.assign-tutor-header h1 {
+    margin: 0;
+}
+
+.assign-tutor-subtext {
+    margin: 4px 0 0 0;
+}
+
+.assign-tutor-error {
+    text-align: center;
+    background: rgba(255,107,107,0.1);
+    padding: 12px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    color: #ff6b6b;
+}
+
+.assign-tutor-panel {
+    padding: 28px !important;
+}
+
+.assign-tutor-info-group {
+    margin-bottom: 12px;
+}
+
+.assign-tutor-info-group-last {
+    margin-bottom: 20px;
+}
+
+.tutor-search-form {
+    margin-bottom: 16px;
+}
+
+.tutor-search-label {
+    font-size: 13px;
+    margin-bottom: 6px;
+    display: block;
+}
+
+.tutor-search-row {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    width: 100%;
+    margin: 0;
+}
+
+.tutor-search-input {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    height: 42px !important;
+    min-height: 42px !important;
+    box-sizing: border-box !important;
+    margin: 0 !important;
+    padding: 0 14px !important;
+}
+
+.tutor-search-button {
+    width: 42px !important;
+    min-width: 42px !important;
+    height: 42px !important;
+    min-height: 42px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.tutor-search-button svg {
+    display: block;
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+}
+
+.tutor-reset-button {
+    height: 42px !important;
+    min-height: 42px !important;
+    padding: 0 16px !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.tutor-select {
+    margin-top: 6px;
+    margin-bottom: 24px;
+}
+
+.tutor-action-buttons {
+    display: flex;
+    gap: 12px;
+}
+
+.tutor-action-buttons > * {
+    flex: 1;
+    min-width: 0;
+}
+
+.tutor-cancel-button {
+    text-align: center;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+}
+
+/* =========================================
+   ASSIGN STUDENTS MODULE STYLES
+   ========================================= */
+
+.assign-student-container {
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+.assign-student-heading {
+    margin-bottom: 24px;
+}
+
+.assign-student-title {
+    margin: 0;
+}
+
+.assign-student-subtext {
+    margin: 4px 0 0 0;
+}
+
+.assign-student-error {
+    text-align: center;
+    background: rgba(255,107,107,0.1);
+    padding: 12px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    color: #ff6b6b;
+}
+
+.assign-student-panel {
+    padding: 28px;
+    margin-bottom: 24px;
+}
+
+.assign-student-section-title {
+    margin-top: 0;
+    margin-bottom: 16px;
+}
+
+.student-search-form {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+    margin-bottom: 16px;
+}
+
+.student-search-input-wrapper {
+    flex: 1;
+    min-width: 0;
+}
+
+.student-search-input {
+    width: 100%;
+    height: 42px !important;
+    min-height: 42px !important;
+    box-sizing: border-box;
+    margin: 0 !important;
+    padding: 0 14px;
+    line-height: normal;
+}
+
+.student-search-button {
+    width: 42px !important;
+    min-width: 42px !important;
+    height: 42px !important;
+    min-height: 42px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-sizing: border-box;
+    flex-shrink: 0;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.student-search-button svg {
+    display: block;
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+}
+
+.student-reset-button {
+    height: 42px !important;
+    min-height: 42px !important;
+    padding: 0 16px !important;
+    margin: 0 !important;
+    box-sizing: border-box;
+    flex-shrink: 0;
+    white-space: nowrap;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+.student-select {
+    margin-top: 6px;
+    margin-bottom: 20px;
+}
+
+.student-enrol-button {
+    width: 100%;
+}
+
+.enrolled-heading {
+    margin-bottom: 16px;
+}
+
+.enrolled-heading h2 {
+    margin: 0;
+    font-size: 20px;
+}
+
+.enrolled-panel {
+    padding: 20px;
+    margin-bottom: 24px;
+}
+
+.enrolled-action-th {
+    text-align: right;
+}
+
+.enrolled-empty-td {
+    text-align: center;
+    padding: 20px;
+}
+
+.enrolled-action-td {
+    text-align: right;
+}
+
+.student-remove-form {
+    display: inline;
+}
+
+.student-remove-button {
+    background: rgba(255, 107, 107, 0.15) !important;
+    color: #ff6b6b !important;
+    border: 1px solid rgba(255, 107, 107, 0.3) !important;
+    padding: 6px 14px !important;
+    font-size: 13px !important;
+    border-radius: 6px !important;
+    transition: all 0.2s ease !important;
+}
+
+.student-remove-button:hover {
+    background: rgba(255, 107, 107, 0.25) !important;
+    border-color: #ff6b6b !important;
+    color: #fff !important;
+}
+
+.student-back-wrapper {
+    text-align: center;
+}
+
+.student-back-button {
+    width: 100%;
+    text-align: center;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+}
+
+/* =========================================
    RESPONSIVE QUERIES
    ========================================= */
 
@@ -1020,6 +1560,45 @@ body.light-mode textarea {
     }
     .feature-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 768px) {
+    .class-page-heading {
+        align-items: flex-start;
+    }
+    .class-page-toolbar {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+    .class-search-form {
+        width: 100%;
+        justify-content: flex-start;
+    }
+    .class-search-input {
+        flex: 1;
+        width: 100%;
+    }
+    .class-actions {
+        white-space: normal;
+    }
+    .tutor-action-buttons {
+        flex-direction: column;
+    }
+    .tutor-search-row {
+        gap: 6px;
+    }
+    .tutor-reset-button {
+        padding: 0 10px !important;
+    }
+    .student-search-form {
+        gap: 6px;
+    }
+    .student-reset-button {
+        padding: 0 10px !important;
+    }
+    .assign-student-panel {
+        padding: 20px;
     }
 }
 

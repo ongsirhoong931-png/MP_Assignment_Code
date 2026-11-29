@@ -111,7 +111,7 @@ require __DIR__ . '/includes/header.php';
 
          <a href="materials/index.php" class="preview-item" style="text-decoration: none; color: inherit; display: flex; align-items: center; transition: background 0.2s ease;">
             <span>▦</span>
-            Study Meterial
+            Study Material
         </a>
 
          <a href="calender/index.php" class="preview-item" style="text-decoration: none; color: inherit; display: flex; align-items: center; transition: background 0.2s ease;">

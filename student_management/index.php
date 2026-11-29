@@ -1,13 +1,15 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/role_check.php';
+require_once __DIR__ . '/../includes/attendance_module.php';
 
-allow_roles('admin', 'staff');
+allow_roles('admin', 'staff', 'tutor');
 
+$user = me();
 $keyword = trim($_GET['keyword'] ?? '');
 
 $query = "
-    SELECT s.*, 
+    SELECT DISTINCT s.*, 
            c.grade_level, 
            c.section,
            u.is_active AS account_active
@@ -17,15 +19,42 @@ $query = "
 ";
 
 $params = [];
+$whereClauses = [];
+
+// Restrict staff/tutors to only their assigned classes using am_classes()
+if (!am_is_admin()) {
+    $allowedClasses = am_classes($pdo);
+    $classIds = array_keys($allowedClasses);
+
+    if (empty($classIds)) {
+        $whereClauses[] = "1 = 0";
+    } else {
+        $placeholders = implode(',', array_fill(0, count($classIds), '?'));
+        $whereClauses[] = "(
+            s.student_class IN ($placeholders)
+            OR s.student_id IN (
+                SELECT student_id FROM student_enrolments WHERE class_id IN ($placeholders)
+            )
+        )";
+        $params = array_merge($params, $classIds, $classIds);
+    }
+}
+
 if ($keyword !== '') {
-    $query .= " WHERE s.student_id LIKE ? 
-               OR s.student_name LIKE ? 
-               OR s.student_email LIKE ? 
-               OR s.student_phone_number LIKE ? 
-               OR c.grade_level LIKE ? 
-               OR c.section LIKE ?";
+    $whereClauses[] = "(
+        s.student_id LIKE ? 
+        OR s.student_name LIKE ? 
+        OR s.student_email LIKE ? 
+        OR s.student_phone_number LIKE ? 
+        OR c.grade_level LIKE ? 
+        OR c.section LIKE ?
+    )";
     $search = '%' . $keyword . '%';
-    $params = [$search, $search, $search, $search, $search, $search];
+    array_push($params, $search, $search, $search, $search, $search, $search);
+}
+
+if (!empty($whereClauses)) {
+    $query .= " WHERE " . implode(" AND ", $whereClauses);
 }
 
 $query .= " ORDER BY s.student_id";
@@ -43,7 +72,6 @@ require __DIR__ . '/../includes/header.php';
         <p style="margin: 4px 0 0 0;">Manage student information and tuition classes.</p>
     </div>
 
-    <!-- Add Student Button on Top Right (Admin Only) -->
     <?php if (me()['role'] === 'admin'): ?>
         <a href="<?= h(url('student_management/add_student.php')) ?>" class="button">
             + Add Student
@@ -51,7 +79,6 @@ require __DIR__ . '/../includes/header.php';
     <?php endif; ?>
 </div>
 
-<!-- Search Form Panel matching Admin Management design -->
 <section class="panel" style="margin-bottom: 24px; padding: 20px;">
     <form method="get" style="display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap;">
         <div style="flex: 1; min-width: 240px;">
@@ -67,7 +94,6 @@ require __DIR__ . '/../includes/header.php';
     </form>
 </section>
 
-<!-- Students Table Panel -->
 <section class="panel">
     <div class="table-wrap">
     <table>

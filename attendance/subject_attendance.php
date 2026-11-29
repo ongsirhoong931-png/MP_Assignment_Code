@@ -7,6 +7,10 @@ $classId = trim((string) ($_GET['class_id'] ?? $_POST['class_id'] ?? ''));
 $scheduleId = trim((string) ($_GET['schedule_id'] ?? $_POST['schedule_id'] ?? ''));
 $dateInput = am_parse_date($_GET['date'] ?? $_POST['date'] ?? '');
 
+// Load allowed classes for searchable datalist based on user role
+$allowedClasses = am_classes($pdo);
+$classes = array_values($allowedClasses);
+
 if ($classId !== '' && !am_can_manage_class($pdo, $classId)) {
     $classId = '';
     $scheduleId = '';
@@ -123,21 +127,24 @@ $problem = null;
 $otherSubject = 0;
 
 if ($schedule) {
-    $students = am_students_in_class($pdo, $classId);
-    $current = am_existing_status_map($pdo, $classId, $date);
-    $onLeave = am_students_on_leave(
-        $pdo, array_column($students, 'student_id'), $date
-    );
     $problem = am_subject_check($pdo, $classId, $schedule, $date);
 
-    // The table keeps one record per student, class and day.
-    $stmt = $pdo->prepare(
-        'SELECT COUNT(*) FROM attendance_records
-         WHERE class_id = ? AND `date` = ?
-           AND schedule_id IS NOT NULL AND schedule_id <> ?'
-    );
-    $stmt->execute([$classId, $date, $scheduleId]);
-    $otherSubject = (int) $stmt->fetchColumn();
+    if ($problem === null) {
+        $students = am_students_in_class($pdo, $classId);
+        $current = am_existing_status_map($pdo, $classId, $date);
+        $onLeave = am_students_on_leave(
+            $pdo, array_column($students, 'student_id'), $date
+        );
+
+        // The table keeps one record per student, class and day.
+        $stmt = $pdo->prepare(
+            'SELECT COUNT(*) FROM attendance_records
+             WHERE class_id = ? AND `date` = ?
+               AND schedule_id IS NOT NULL AND schedule_id <> ?'
+        );
+        $stmt->execute([$classId, $date, $scheduleId]);
+        $otherSubject = (int) $stmt->fetchColumn();
+    }
 }
 
 /* Per-subject summary for the class. */
@@ -167,20 +174,48 @@ am_nav('subject');
 
 <h1>Mark Attendance by Subject</h1>
 
-<form method="get" class="am-filters">
-    <label>Class <?= am_class_select($pdo, 'class_id', $classId) ?></label>
-    <button type="submit">Load subjects</button>
+<!-- Step 1: Searchable Class Filter -->
+<form method="get" class="am-filters" style="display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 24px;">
+    <div>
+        <label style="display: block; margin-bottom: 4px; font-size: 14px;">Class</label>
+        <div style="height: 42px; display: flex; align-items: center;">
+            <input
+                type="text"
+                name="class_id"
+                list="classes_list"
+                placeholder="Search or select class..."
+                value="<?= h($classId) ?>"
+                style="height: 42px; box-sizing: border-box; margin-top: 0;"
+                required
+            >
+            <datalist id="classes_list">
+                <?php foreach ($classes as $c): ?>
+                    <option value="<?= h($c['class_id']) ?>">
+                        <?= h($c['grade_level'] . ' - ' . $c['section']) ?>
+                    </option>
+                <?php endforeach; ?>
+            </datalist>
+        </div>
+    </div>
+    <div style="display: flex; gap: 8px;">
+        <button type="submit" style="height: 42px; padding: 0 20px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;">Load subjects</button>
+        <?php if ($classId !== ''): ?>
+            <a href="subject_attendance.php" class="button button-outline" style="height: 42px; padding: 0 20px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; text-decoration: none;">Clear</a>
+        <?php endif; ?>
+    </div>
 </form>
 
+<!-- Step 2: Subject and Date Selection -->
 <?php if ($classId !== ''): ?>
     <?php if (!$schedules): ?>
-        <p>No timetable subjects were found for this class
-           (or none are assigned to you).</p>
+        <p class="am-note">No timetable subjects were found for this class (or none are assigned to you).</p>
     <?php else: ?>
-    <form method="get" class="am-filters">
+    <form method="get" class="am-filters" style="display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 24px;">
         <input type="hidden" name="class_id" value="<?= h($classId) ?>">
-        <label>Subject
-            <select name="schedule_id">
+        
+        <div>
+            <label style="display: block; margin-bottom: 4px; font-size: 14px;">Subject</label>
+            <select name="schedule_id" style="height: 42px; box-sizing: border-box; margin-top: 0; padding: 0 12px; background: inherit; color: inherit; border: 1px solid var(--border-color, #333); border-radius: 6px;">
                 <option value="">Select a subject</option>
                 <?php foreach ($schedules as $s): ?>
                     <option value="<?= h($s['schedule_id']) ?>"
@@ -192,12 +227,17 @@ am_nav('subject');
                     </option>
                 <?php endforeach; ?>
             </select>
-        </label>
-        <label>Date
+        </div>
+
+        <div>
+            <label style="display: block; margin-bottom: 4px; font-size: 14px;">Date</label>
             <input type="date" name="date" value="<?= h($date) ?>"
-                   max="<?= h(am_today()) ?>">
-        </label>
-        <button type="submit">Load students</button>
+                   max="<?= h(am_today()) ?>" style="height: 42px; box-sizing: border-box; margin-top: 0;">
+        </div>
+
+        <div>
+            <button type="submit" style="height: 42px; padding: 0 20px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;">Load students</button>
+        </div>
     </form>
     <?php endif; ?>
 <?php endif; ?>
@@ -206,36 +246,38 @@ am_nav('subject');
     <p class="am-error"><?= h($problem) ?></p>
 <?php endif; ?>
 
-<?php if ($otherSubject > 0): ?>
-    <p class="am-note">
-        Note: <?= $otherSubject ?> record(s) for this class on this date
-        belong to a different subject. The system keeps one record per
-        student, per class, per day, so saving will replace them.
-    </p>
-<?php endif; ?>
-
-<?php if ($schedule && $students): ?>
-    <h2><?= h($schedule['subject_name']) ?> - <?= h($date) ?></h2>
-    <form method="post">
-        <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-        <input type="hidden" name="class_id" value="<?= h($classId) ?>">
-        <input type="hidden" name="schedule_id" value="<?= h($scheduleId) ?>">
-        <input type="hidden" name="date" value="<?= h($date) ?>">
-
-        <?php am_roster_table($students, $current, $onLeave); ?>
-
-        <p>
-            <button type="submit" <?= $problem ? 'disabled' : '' ?>>
-                Save attendance
-            </button>
+<?php if ($schedule && !$problem): ?>
+    <?php if ($otherSubject > 0): ?>
+        <p class="am-note">
+            Note: <?= $otherSubject ?> record(s) for this class on this date
+            belong to a different subject. The system keeps one record per
+            student, per class, per day, so saving will replace them.
         </p>
-    </form>
-<?php elseif ($schedule): ?>
-    <p>No students are enrolled in this class yet.</p>
+    <?php endif; ?>
+
+    <?php if ($students): ?>
+        <h2><?= h($schedule['subject_name']) ?> - <?= h($date) ?></h2>
+        <form method="post">
+            <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+            <input type="hidden" name="class_id" value="<?= h($classId) ?>">
+            <input type="hidden" name="schedule_id" value="<?= h($scheduleId) ?>">
+            <input type="hidden" name="date" value="<?= h($date) ?>">
+
+            <?php am_roster_table($students, $current, $onLeave); ?>
+
+            <p style="margin-top: 16px;">
+                <button type="submit" style="height: 42px; padding: 0 24px;">
+                    Save attendance
+                </button>
+            </p>
+        </form>
+    <?php else: ?>
+        <p>No students are enrolled in this class yet.</p>
+    <?php endif; ?>
 <?php endif; ?>
 
 <?php if ($summary): ?>
-    <h2>Attendance by subject</h2>
+    <h2 style="margin-top: 32px;">Attendance by subject</h2>
     <div class="table-wrap">
     <table>
         <thead>

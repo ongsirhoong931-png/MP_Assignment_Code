@@ -1,4 +1,3 @@
-
 <?php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/role_check.php';
@@ -282,196 +281,186 @@ $pageTitle = 'Add Timetable';
 require __DIR__ . '/../includes/header.php';
 ?>
 
-<h1>Add Timetable Schedule</h1>
+<div class="edit-page-heading">
+    <h1 style="margin: 0;">Add Timetable Schedule</h1>
+    <p class="section-desc" style="margin: 4px 0 0 0;">Create a new class schedule entry.</p>
+</div>
 
-<?php foreach ($errors as $error): ?>
-    <p class="error">
-        <?= h($error) ?>
-    </p>
-<?php endforeach; ?>
+<div class="edit-page-container">
+    <?php foreach ($errors as $error): ?>
+        <p class="error" style="text-align: center; background: rgba(255,107,107,0.1); padding: 12px; border-radius: 8px; margin-bottom: 16px; color: #ff6b6b;">
+            <?= h($error) ?>
+        </p>
+    <?php endforeach; ?>
 
-<section class="panel">
+    <section class="panel">
 
-    <form method="post">
-
-        <input
-            type="hidden"
-            name="csrf"
-            value="<?= h(csrf()) ?>"
-        >
-
-        <label>
-            Schedule ID
+        <form method="post">
 
             <input
-                type="text"
-                name="schedule_id"
-                maxlength="12"
-                placeholder="SCH011"
-                value="<?= h($_POST['schedule_id'] ?? '') ?>"
-                required
+                type="hidden"
+                name="csrf"
+                value="<?= h(csrf()) ?>"
             >
-        </label>
 
-        <label>
-            Class
+            <label>
+                Schedule ID
 
-            <select name="class_id" required>
+                <input
+                    type="text"
+                    name="schedule_id"
+                    maxlength="12"
+                    placeholder="SCH011"
+                    value="<?= h($_POST['schedule_id'] ?? '') ?>"
+                    required
+                >
+            </label>
 
-                <option value="">
-                    Select Class
-                </option>
+            <!-- Searchable Class Field -->
+            <label>
+                Class
 
-                <?php foreach ($classes as $c): ?>
+                <input
+                    type="text"
+                    name="class_id"
+                    list="classes_list"
+                    placeholder="Search or select class..."
+                    value="<?= h($_POST['class_id'] ?? '') ?>"
+                    required
+                >
 
-                    <option
-                        value="<?= h($c['class_id']) ?>"
-                        <?= (
-                            ($_POST['class_id'] ?? '') ===
-                            $c['class_id']
-                        ) ? 'selected' : '' ?>
-                    >
-                        <?= h(
-                            $c['class_id'] . ' - ' .
-                            $c['grade_level'] . ' ' .
-                            $c['section']
-                        ) ?>
-                    </option>
+                <datalist id="classes_list">
+                    <?php foreach ($classes as $c): ?>
+                        <option value="<?= h($c['class_id']) ?>">
+                            <?= h($c['grade_level'] . ' - ' . $c['section']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </datalist>
+            </label>
 
-                <?php endforeach; ?>
+            <!-- Searchable Subject Field -->
+            <label>
+                Subject
 
-            </select>
-        </label>
+                <input
+                    type="text"
+                    name="subject_id"
+                    list="subjects_list"
+                    placeholder="Search or select subject..."
+                    value="<?= h($_POST['subject_id'] ?? '') ?>"
+                    required
+                >
 
-        <label>
-            Subject
+                <datalist id="subjects_list">
+                    <?php foreach ($subjects as $s): ?>
+                        <option value="<?= h($s['subject_id']) ?>">
+                            <?= h($s['subject_name']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </datalist>
+            </label>
 
-            <select name="subject_id" required>
+            <!-- Searchable Assigned Tutor Field -->
+            <label>
+                Assigned Tutor
 
-                <option value="">
-                    Select Subject
-                </option>
+                <input
+                    type="text"
+                    name="assigned_staff_id"
+                    list="staff_list"
+                    placeholder="Search or select tutor..."
+                    value="<?= h($_POST['assigned_staff_id'] ?? '') ?>"
+                >
 
-                <?php foreach ($subjects as $s): ?>
+                <datalist id="staff_list">
+                    <?php foreach ($staff as $s): ?>
+                        <option value="<?= h($s['staff_id']) ?>">
+                            <?= h($s['staff_name']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </datalist>
+            </label>
 
-                    <option
-                        value="<?= h($s['subject_id']) ?>"
-                        <?= (
-                            ($_POST['subject_id'] ?? '') ===
-                            $s['subject_id']
-                        ) ? 'selected' : '' ?>
-                    >
-                        <?= h($s['subject_name']) ?>
-                    </option>
+            <label>
+                Day
 
-                <?php endforeach; ?>
+                <select name="day_of_week" required>
 
-            </select>
-        </label>
+                    <?php foreach ($days as $day): ?>
 
-        <label>
-            Assigned Tutor
+                        <option
+                            value="<?= h($day) ?>"
+                            <?= (
+                                ($_POST['day_of_week'] ?? 'Monday') ===
+                                $day
+                            ) ? 'selected' : '' ?>
+                        >
+                            <?= h($day) ?>
+                        </option>
 
-            <select name="assigned_staff_id">
+                    <?php endforeach; ?>
 
-                <option value="">
-                    Not Assigned
-                </option>
+                </select>
+            </label>
 
-                <?php foreach ($staff as $s): ?>
+            <label>
+                Start Time
 
-                    <option
-                        value="<?= h($s['staff_id']) ?>"
-                        <?= (
-                            ($_POST['assigned_staff_id'] ?? '') ===
-                            $s['staff_id']
-                        ) ? 'selected' : '' ?>
-                    >
-                        <?= h($s['staff_name']) ?>
-                    </option>
+                <input
+                    type="time"
+                    name="start_time"
+                    value="<?= h($_POST['start_time'] ?? '') ?>"
+                    required
+                >
+            </label>
 
-                <?php endforeach; ?>
+            <label>
+                End Time
 
-            </select>
-        </label>
+                <input
+                    type="time"
+                    name="end_time"
+                    value="<?= h($_POST['end_time'] ?? '') ?>"
+                    required
+                >
+            </label>
 
-        <label>
-            Day
+            <label>
+                Room Number
 
-            <select name="day_of_week" required>
+                <input
+                    type="text"
+                    name="room_number"
+                    maxlength="50"
+                    value="<?= h($_POST['room_number'] ?? '') ?>"
+                >
+            </label>
 
-                <?php foreach ($days as $day): ?>
+            <label>
+                Room Type
 
-                    <option
-                        value="<?= h($day) ?>"
-                        <?= (
-                            ($_POST['day_of_week'] ?? 'Monday') ===
-                            $day
-                        ) ? 'selected' : '' ?>
-                    >
-                        <?= h($day) ?>
-                    </option>
+                <input
+                    type="text"
+                    name="room_type"
+                    maxlength="60"
+                    value="<?= h($_POST['room_type'] ?? '') ?>"
+                >
+            </label>
 
-                <?php endforeach; ?>
+            <div class="form-actions">
+                <button type="submit">
+                    Save Schedule
+                </button>
 
-            </select>
-        </label>
+                <a href="<?= h(url('class_management/timetable.php')) ?>" class="button button-outline">
+                    Cancel
+                </a>
+            </div>
 
-        <label>
-            Start Time
+        </form>
 
-            <input
-                type="time"
-                name="start_time"
-                value="<?= h($_POST['start_time'] ?? '') ?>"
-                required
-            >
-        </label>
-
-        <label>
-            End Time
-
-            <input
-                type="time"
-                name="end_time"
-                value="<?= h($_POST['end_time'] ?? '') ?>"
-                required
-            >
-        </label>
-
-        <label>
-            Room Number
-
-            <input
-                type="text"
-                name="room_number"
-                maxlength="50"
-                value="<?= h($_POST['room_number'] ?? '') ?>"
-            >
-        </label>
-
-        <label>
-            Room Type
-
-            <input
-                type="text"
-                name="room_type"
-                maxlength="60"
-                value="<?= h($_POST['room_type'] ?? '') ?>"
-            >
-        </label>
-
-        <button type="submit">
-            Save Schedule
-        </button>
-
-        <a href="<?= h(url('class_management/timetable.php')) ?>">
-            Cancel
-        </a>
-
-    </form>
-
-</section>
+    </section>
+</div>
 
 <?php
 require __DIR__ . '/../includes/footer.php';

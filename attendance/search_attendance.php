@@ -6,6 +6,13 @@ allow_roles('admin', 'staff', 'student');
 $filters = am_filters_from_get();
 $page = max(1, (int) ($_GET['page'] ?? 1));
 
+// Load classes for searchable datalist
+$classes = $pdo->query("
+    SELECT class_id, grade_level, section
+    FROM classes
+    ORDER BY class_id
+")->fetchAll(PDO::FETCH_ASSOC);
+
 // Only run the search once the form has been submitted.
 $searched = ($_GET !== []) && array_filter(
     array_diff_key($filters, ['student_id' => 1]),
@@ -29,21 +36,67 @@ am_nav('search');
 
 <h1>Search Attendance Records</h1>
 
-<form method="get" class="am-filters">
-    <label>Student name, student ID or record ID
+<form method="get" class="am-filters" style="display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 24px;">
+    <div>
+        <label style="display: block; margin-bottom: 4px; font-size: 14px;">Student name, student ID or record ID</label>
         <input type="search" name="q" value="<?= h($filters['q']) ?>"
-               maxlength="80" placeholder="e.g. STU001 or Aisyah">
-    </label>
-    <label>Class <?= am_class_select($pdo, 'class_id', $filters['class_id'], true) ?></label>
-    <label>Status <?= am_status_select('status', $filters['status'], true) ?></label>
-    <label>From
-        <input type="date" name="date_from" value="<?= h($filters['date_from']) ?>">
-    </label>
-    <label>To
-        <input type="date" name="date_to" value="<?= h($filters['date_to']) ?>">
-    </label>
-    <button type="submit">Search</button>
-    <a href="search_attendance.php">Clear</a>
+               maxlength="80" placeholder="e.g. STU001 or Aisyah" style="height: 42px; box-sizing: border-box; margin-top: 0;">
+    </div>
+
+    <div>
+        <label style="display: block; margin-bottom: 4px; font-size: 14px;">Class</label>
+        <div style="height: 42px; display: flex; align-items: center;">
+            <input
+                type="text"
+                name="class_id"
+                list="classes_list"
+                placeholder="Search or select class..."
+                value="<?= h($filters['class_id'] ?? '') ?>"
+                style="height: 42px; box-sizing: border-box; margin-top: 0;"
+            >
+            <datalist id="classes_list">
+                <?php foreach ($classes as $c): ?>
+                    <option value="<?= h($c['class_id']) ?>">
+                        <?= h($c['grade_level'] . ' - ' . $c['section']) ?>
+                    </option>
+                <?php endforeach; ?>
+            </datalist>
+        </div>
+    </div>
+
+    <div>
+        <label style="display: block; margin-bottom: 4px; font-size: 14px;">Status</label>
+        <div style="height: 42px; display: flex; align-items: center;">
+            <input
+                type="text"
+                name="status"
+                list="status_list"
+                placeholder="Search or select status..."
+                value="<?= h($filters['status'] ?? '') ?>"
+                style="height: 42px; box-sizing: border-box; margin-top: 0;"
+            >
+            <datalist id="status_list">
+                <?php foreach (AM_STATUSES as $st): ?>
+                    <option value="<?= h($st) ?>"></option>
+                <?php endforeach; ?>
+            </datalist>
+        </div>
+    </div>
+
+    <div>
+        <label style="display: block; margin-bottom: 4px; font-size: 14px;">From</label>
+        <input type="date" name="date_from" value="<?= h($filters['date_from']) ?>" style="height: 42px; box-sizing: border-box; margin-top: 0;">
+    </div>
+
+    <div>
+        <label style="display: block; margin-bottom: 4px; font-size: 14px;">To</label>
+        <input type="date" name="date_to" value="<?= h($filters['date_to']) ?>" style="height: 42px; box-sizing: border-box; margin-top: 0;">
+    </div>
+
+    <div style="display: flex; gap: 8px;">
+        <button type="submit" style="height: 42px; padding: 0 20px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;">Search</button>
+        <a href="search_attendance.php" class="button button-outline" style="height: 42px; padding: 0 20px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; text-decoration: none;">Clear</a>
+    </div>
 </form>
 
 <?php if (!$searched): ?>
@@ -85,10 +138,10 @@ am_nav('search');
                 <td><?= h($r['subject_name'] ?? '-') ?></td>
                 <td><?= am_badge($r['status']) ?></td>
                 <?php if ($canManage): ?>
-                <td>
+                <td class="class-actions">
                     <a href="<?= h(url('attendance/edit_attendance.php?id=' . urlencode($r['attendance_id']))) ?>">Edit</a>
                     |
-                    <a href="<?= h(url('attendance/delete_attendance.php?id=' . urlencode($r['attendance_id']))) ?>">Delete</a>
+                    <a href="<?= h(url('attendance/delete_attendance.php?id=' . urlencode($r['attendance_id']))) ?>" class="delete-link" onclick="return confirm('Are you sure you want to delete this record?');">Delete</a>
                 </td>
                 <?php endif; ?>
             </tr>

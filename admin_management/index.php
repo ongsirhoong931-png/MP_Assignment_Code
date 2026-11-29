@@ -6,13 +6,15 @@ allow_roles('admin');
 
 $keyword = trim($_GET['keyword'] ?? '');
 
-// Fetch raw admin and user account records safely without assuming specific column names
+// Explicitly select a.admin_id so NULL values from LEFT JOIN u.* do not overwrite it
 $query = "
     SELECT 
         a.*, 
-        u.*
+        u.*,
+        a.admin_id AS admin_id
     FROM admins a
     LEFT JOIN user_accounts u ON a.admin_id = u.admin_id
+    ORDER BY a.admin_id ASC
 ";
 
 $stmt = $pdo->prepare($query);
@@ -21,22 +23,23 @@ $rawAdmins = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 $admins = [];
 foreach ($rawAdmins as $adm) {
-    $adminId = $adm['admin_id'] ?? array_values($adm)[0];
+    $adminId = $adm['admin_id'];
     $adminName = $adm['admin_name'] ?? $adm['name'] ?? $adm['full_name'] ?? 'Unknown Admin';
     $adminEmail = $adm['email'] ?? $adm['admin_email'] ?? '-';
     $adminPhone = $adm['phone'] ?? $adm['phone_number'] ?? $adm['admin_phone'] ?? '-';
     $username = $adm['username'] ?? null;
     
-    // Determine login status safely regardless of column schema
+    // Determine login status safely
     $loginStatus = 'No Account';
     if (!empty($username)) {
-        $loginStatus = $adm['status'] ?? $adm['is_active'] ?? $adm['account_status'] ?? 'Active';
+        $rawStatus = $adm['status'] ?? $adm['is_active'] ?? $adm['account_status'] ?? 'Active';
+        $loginStatus = ($rawStatus === '1' || $rawStatus === 1) ? 'Active' : (($rawStatus === '0' || $rawStatus === 0) ? 'Inactive' : ucfirst((string)$rawStatus));
     }
     
     // Filter by keyword if provided
     if ($keyword !== '') {
         $kw = strtolower($keyword);
-        $matches = str_contains(strtolower($adminId), $kw) ||
+        $matches = str_contains(strtolower((string)$adminId), $kw) ||
                    str_contains(strtolower($adminName), $kw) ||
                    str_contains(strtolower($adminEmail), $kw) ||
                    str_contains(strtolower($adminPhone), $kw) ||
@@ -52,7 +55,7 @@ foreach ($rawAdmins as $adm) {
         'email' => $adminEmail,
         'phone' => $adminPhone,
         'username' => $username,
-        'login_status' => ucfirst($loginStatus)
+        'login_status' => $loginStatus
     ];
 }
 
@@ -60,13 +63,12 @@ $pageTitle = 'Admin Management';
 require __DIR__ . '/../includes/header.php';
 ?>
 
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
+<div class="page-header">
     <div>
         <h1 style="margin: 0;">Admin Management</h1>
         <p style="margin: 4px 0 0 0;">View administrator profiles and login credentials.</p>
     </div>
 
-    <!-- Add New Admin Button (Admin Only) -->
     <?php if (me()['role'] === 'admin'): ?>
         <a href="<?= h(url('admin_management/add_admin.php')) ?>" class="button">
             + Add New Admin
@@ -79,7 +81,7 @@ require __DIR__ . '/../includes/header.php';
     <form method="get" style="display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap;">
         <div style="flex: 1; min-width: 240px;">
             <label style="margin-bottom: 4px; font-size: 14px;">Search Administrator</label>
-            <input type="text" name="keyword" value="<?= h($keyword) ?>" placeholder="Search by ID, Name, Email, Phone, or Username">
+            <input type="text" name="keyword" value="<?= h($keyword) ?>" placeholder="Search by ID, Name, Email, Phone, or Username" style="margin-top: 0;">
         </div>
         <div style="display: flex; gap: 8px;">
             <button type="submit">Search</button>
@@ -92,43 +94,43 @@ require __DIR__ . '/../includes/header.php';
 
 <section class="panel">
     <div class="table-wrap">
-    <table>
-        <thead>
-            <tr>
-                <th>Admin ID</th>
-                <th>Name</th>
-                <th>Email</th>
-                <th>Phone</th>
-                <th>Username</th>
-                <th>Login Status</th>
-                <th>Action</th>
-            </tr>
-        </thead>
-        <tbody>
-            <?php if (empty($admins)): ?>
+        <table>
+            <thead>
                 <tr>
-                    <td colspan="7" style="text-align: center; padding: 20px;">No administrators found.</td>
+                    <th>Admin ID</th>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Phone</th>
+                    <th>Username</th>
+                    <th>Login Status</th>
+                    <th>Action</th>
                 </tr>
-            <?php else: ?>
-                <?php foreach ($admins as $admin): ?>
+            </thead>
+            <tbody>
+                <?php if (empty($admins)): ?>
                     <tr>
-                        <td><?= h($admin['admin_id']) ?></td>
-                        <td><?= h($admin['name']) ?></td>
-                        <td><?= h($admin['email']) ?></td>
-                        <td><?= h($admin['phone']) ?></td>
-                        <td><?= h($admin['username'] ?? 'No Username') ?></td>
-                        <td><?= h($admin['login_status']) ?></td>
-                        <td>
-                            <a href="<?= h(url('admin_management/view_admin.php?id=' . urlencode($admin['admin_id']))) ?>">View</a> |
-                            <a href="<?= h(url('admin_management/edit_admin.php?id=' . urlencode($admin['admin_id']))) ?>">Edit</a> |
-                            <a href="<?= h(url('admin_management/status_admin.php?id=' . urlencode($admin['admin_id']))) ?>">Status</a> |
-                            <a href="<?= h(url('admin_management/delete_admin.php?id=' . urlencode($admin['admin_id']))) ?>" style="color: #ff6b6b;" onclick="return confirm('Are you sure you want to delete this admin?');">Delete</a>
-                        </td>
+                        <td colspan="7" class="empty-table">No administrators found.</td>
                     </tr>
-                <?php endforeach; ?>
-            <?php endif; ?>
-        </tbody>
-    </table>
+                <?php else: ?>
+                    <?php foreach ($admins as $admin): ?>
+                        <tr>
+                            <td><?= h($admin['admin_id']) ?></td>
+                            <td><?= h($admin['name']) ?></td>
+                            <td><?= h($admin['email']) ?></td>
+                            <td><?= h($admin['phone']) ?></td>
+                            <td><?= h($admin['username'] ?? 'No Username') ?></td>
+                            <td><?= h($admin['login_status']) ?></td>
+                            <td>
+                                <a href="<?= h(url('admin_management/view_admin.php?id=' . urlencode($admin['admin_id']))) ?>">View</a> |
+                                <a href="<?= h(url('admin_management/edit_admin.php?id=' . urlencode($admin['admin_id']))) ?>">Edit</a> |
+                                <a href="<?= h(url('admin_management/status_admin.php?id=' . urlencode($admin['admin_id']))) ?>">Status</a> |
+                                <a href="<?= h(url('admin_management/delete_admin.php?id=' . urlencode($admin['admin_id']))) ?>" class="delete-link" onclick="return confirm('Are you sure you want to delete this admin?');">Delete</a>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </tbody>
+        </table>
     </div>
 </section>
 

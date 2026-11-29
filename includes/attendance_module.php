@@ -23,7 +23,7 @@ const AM_PAGE_SIZE = 25;
 
 
 /* =========================================================
-   1. WHO IS LOGGED IN
+1. WHO IS LOGGED IN
    The login only stores user_id / username / role in the
    session, so staff_id and student_id are read from
    user_accounts.
@@ -79,10 +79,9 @@ function am_student_id(PDO $pdo): string
 
 
 /* =========================================================
-   2. CLASSES THE USER MAY WORK WITH
+2. CLASSES THE USER MAY WORK WITH
    admin   : every class
-   staff   : classes they are class teacher of, or teach a
-             timetable slot in
+   staff   : classes they teach via class teacher or timetable
    student : classes they are enrolled in
    ========================================================= */
 
@@ -108,18 +107,15 @@ function am_classes(PDO $pdo): array
              ORDER BY academic_year DESC, grade_level, section'
         );
     } elseif (am_is_staff()) {
+        // Allow staff if they are the primary class teacher OR scheduled to teach in the timetable
         $stmt = $pdo->prepare(
-            'SELECT c.* FROM classes c
-             WHERE c.class_teacher_id = :sid
-                OR EXISTS (
-                    SELECT 1 FROM timetable_schedules t
-                    WHERE t.class_id = c.class_id
-                      AND t.assigned_staff_id = :sid2
-                )
+            'SELECT DISTINCT c.* FROM classes c
+             LEFT JOIN timetable_schedules ts ON ts.class_id = c.class_id
+             WHERE c.class_teacher_id = :sid1 OR ts.assigned_staff_id = :sid2
              ORDER BY c.academic_year DESC, c.grade_level, c.section'
         );
         $stmt->execute([
-            'sid'  => am_staff_id($pdo),
+            'sid1' => am_staff_id($pdo),
             'sid2' => am_staff_id($pdo),
         ]);
     } else {
@@ -180,7 +176,7 @@ function am_students_in_class(PDO $pdo, string $classId): array
 
 
 /* =========================================================
-   3. DATE AND CALENDAR HELPERS
+3. DATE AND CALENDAR HELPERS
    ========================================================= */
 
 /** Returns Y-m-d if the text is a real date, otherwise null. */
@@ -243,7 +239,7 @@ function am_students_on_leave(PDO $pdo, array $studentIds, string $date): array
 }
 
 /* =========================================================
-   4. WRITING RECORDS
+4. WRITING RECORDS
    ========================================================= */
 
 /** attendance_id is VARCHAR(12): "ATT" + 9 characters. */
@@ -330,8 +326,6 @@ function am_upsert(
 
 /**
  * Write one line to attendance_audit_log.
- * Best effort: if the attendance_audit_log table has not been
- * imported yet, attendance still works and the error is logged.
  */
 function am_audit(
     PDO $pdo,
@@ -363,16 +357,9 @@ function am_audit(
 
 
 /* =========================================================
-   5. READING RECORDS (view, search, history, reports)
+5. READING RECORDS (view, search, history, reports)
    ========================================================= */
 
-/**
- * Filters: class_id, student_id, status, date_from, date_to, q,
- *          schedule_id
- * The logged-in user's role limits what can be seen.
- *
- * @return array{0:string,1:array} [WHERE sql, params]
- */
 function am_where(PDO $pdo, array $f): array
 {
     $where = [];
@@ -432,7 +419,9 @@ const AM_FROM = '
     INNER JOIN students s ON s.student_id = a.student_id
     INNER JOIN classes c ON c.class_id = a.class_id
     LEFT JOIN timetable_schedules ts ON ts.schedule_id = a.schedule_id
-    LEFT JOIN subjects sub ON sub.subject_id = ts.subject_id';
+    LEFT JOIN subjects sub ON sub.subject_id = ts.subject_id
+    LEFT JOIN staff st ON st.staff_id = ts.assigned_staff_id
+    LEFT JOIN staff st_class ON st_class.staff_id = c.class_teacher_id';
 
 function am_records(PDO $pdo, array $f, int $limit = 0, int $offset = 0): array
 {
@@ -441,7 +430,8 @@ function am_records(PDO $pdo, array $f, int $limit = 0, int $offset = 0): array
     $sql = 'SELECT a.attendance_id, a.student_id, a.class_id, a.`date`,
                    a.status, a.schedule_id, a.marked_at,
                    s.student_name, c.grade_level, c.section,
-                   c.academic_year, sub.subject_name'
+                   c.academic_year, sub.subject_name,
+                   COALESCE(st.staff_name, st_class.staff_name, "-") AS tutor_name'
         . AM_FROM
         . " WHERE $where
             ORDER BY a.`date` DESC, c.grade_level, c.section,
@@ -467,7 +457,6 @@ function am_records_count(PDO $pdo, array $f): int
     return (int) $stmt->fetchColumn();
 }
 
-/** One record the current user is allowed to see, or null. */
 function am_record(PDO $pdo, string $attendanceId): ?array
 {
     [$where, $params] = am_where($pdo, []);
@@ -476,7 +465,8 @@ function am_record(PDO $pdo, string $attendanceId): ?array
         'SELECT a.attendance_id, a.student_id, a.class_id, a.`date`,
                 a.status, a.schedule_id, s.student_name,
                 c.grade_level, c.section, c.academic_year,
-                sub.subject_name'
+                sub.subject_name,
+                COALESCE(st.staff_name, st_class.staff_name, "-") AS tutor_name'
         . AM_FROM
         . " WHERE $where AND a.attendance_id = ? LIMIT 1"
     );
@@ -485,12 +475,6 @@ function am_record(PDO $pdo, string $attendanceId): ?array
     return $stmt->fetch() ?: null;
 }
 
-/**
- * Attendance percentage.
- * Same rule as the team's view v_student_attendance_summary:
- *   (Present + Late) / (Present + Late + Absent)
- * Excused days are left out. Null when nothing is countable.
- */
 function am_percent(int $present, int $late, int $absent): ?float
 {
     $counted = $present + $late + $absent;
@@ -507,8 +491,9 @@ function am_percent_text(?float $p): string
     return $p === null ? 'N/A' : number_format($p, 2) . '%';
 }
 
+
 /* =========================================================
-   6. SMALL UI HELPERS
+6. SMALL UI HELPERS
    ========================================================= */
 
 function am_flash(string $message, string $type = 'ok'): void
@@ -573,7 +558,6 @@ function am_status_select(string $name, string $selected, bool $allowAll = false
     return $html . '</select>';
 }
 
-/** Module menu shown at the top of every Module 5 page. */
 function am_nav(string $active = ''): void
 {
     $links = [];
@@ -617,7 +601,6 @@ function am_nav(string $active = ''): void
     am_show_flash();
 }
 
-/** Pagination links that keep the current filters. */
 function am_pager(int $total, int $page, array $query): string
 {
     $pages = max(1, (int) ceil($total / AM_PAGE_SIZE));
@@ -638,7 +621,6 @@ function am_pager(int $total, int $page, array $query): string
     return $html . '</p>';
 }
 
-/** Read the shared filter fields from the URL (GET). */
 function am_filters_from_get(): array
 {
     $from = am_parse_date($_GET['date_from'] ?? '');
@@ -657,10 +639,9 @@ function am_filters_from_get(): array
 
 
 /* =========================================================
-   7. ROSTER (shared by Mark, By Subject, Bulk and QR sync)
+7. ROSTER (shared by Mark, By Subject, Bulk and QR sync)
    ========================================================= */
 
-/** sid => status for one class on one day. */
 function am_existing_status_map(PDO $pdo, string $classId, string $date): array
 {
     $stmt = $pdo->prepare(
@@ -678,7 +659,6 @@ function am_existing_status_map(PDO $pdo, string $classId, string $date): array
     return $map;
 }
 
-/** Returns an error message, or null when marking is allowed. */
 function am_check_day(PDO $pdo, string $classId, string $date): ?string
 {
     if (!am_can_manage_class($pdo, $classId)) {
@@ -694,20 +674,14 @@ function am_check_day(PDO $pdo, string $classId, string $date): ?string
     }
 
    if (!am_is_admin() && ($off = am_non_tuition_day($pdo, $date))) {
-    return 'That date is a non-school day (' . $off['day_type'] . ': '
-        . $off['description'] . '). Ask an admin to use '
-        . 'Admin Override if a record is really needed.';
-}
+        return 'That date is a non-school day (' . $off['day_type'] . ': '
+            . $off['description'] . '). Ask an admin to use '
+            . 'Admin Override if a record is really needed.';
+   }
 
     return null;
 }
 
-/**
- * Save posted statuses for students of one class.
- *
- * @param array<string,string> $posted student_id => status
- * @return array{inserted:int,updated:int,unchanged:int}
- */
 function am_save_roster(
     PDO $pdo,
     string $classId,
@@ -768,12 +742,6 @@ function am_save_message(array $c): string
         . $c['unchanged'] . ' unchanged.';
 }
 
-/**
- * Table of students with one status choice each.
- *
- * @param array<string,string> $current  existing status by student_id
- * @param array<string,true>   $onLeave  students with approved leave
- */
 function am_roster_table(array $students, array $current, array $onLeave): void
 {
     ?>
@@ -798,8 +766,7 @@ function am_roster_table(array $students, array $current, array $onLeave): void
         <?php foreach ($students as $i => $s):
             $sid = $s['student_id'];
             $leave = isset($onLeave[$sid]);
-            $value = $current[$sid]
-                ?? ($leave ? 'Excused' : 'Present');
+            $value = $current[$sid] ?? ($leave ? 'Excused' : '');
         ?>
             <tr>
                 <td><?= $i + 1 ?></td>

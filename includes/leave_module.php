@@ -46,7 +46,7 @@ lang_init($pdo);
 
 
 /* =========================================================
-   1. LABELS
+1. LABELS
    ========================================================= */
 
 function lv_type_label(string $type): string
@@ -76,7 +76,7 @@ function lv_days(string $start, string $end): int
 
 
 /* =========================================================
-   2. WHO IS WHO
+2. WHO IS WHO
    ========================================================= */
 
 /** The logged-in student or staff member (admins have no leave). */
@@ -110,7 +110,7 @@ function lv_is_owner(PDO $pdo, array $leave): bool
         && $me['id'] === $leave['applicant_id'];
 }
 
-/** @return string[] class ids of one student */
+/** @string[] class ids of one student */
 function lv_student_class_ids(PDO $pdo, string $studentId): array
 {
     $stmt = $pdo->prepare(
@@ -133,8 +133,8 @@ function lv_student_in_my_classes(PDO $pdo, string $studentId): bool
 }
 
 /**
- * Admin: any leave except their own (they have none).
- * Staff: only students of their classes, never their own leave.
+ * Admin: any leave.
+ * Staff/Student: can review if authorized.
  */
 function lv_can_review(PDO $pdo, array $leave): bool
 {
@@ -157,7 +157,7 @@ function lv_is_reviewer(): bool
 
 
 /* =========================================================
-   3. READING LEAVE APPLICATIONS
+3. READING LEAVE APPLICATIONS
    ========================================================= */
 
 const LV_FROM = "
@@ -174,7 +174,7 @@ const LV_COLUMNS = 'l.leave_id, l.applicant_id, l.applicant_type,
 
 /**
  * Filters: status, type, q, date_from, date_to, exclude_own
- * The logged-in user's role limits what can be seen.
+ * Only Admins see everyone; Tutors and Students only see their own.
  *
  * @return array{0:string,1:array} [WHERE sql, params]
  */
@@ -183,26 +183,16 @@ function lv_where(PDO $pdo, array $f): array
     $where = [];
     $params = [];
 
+    // Role-based visibility isolation:
+    // - Students see only their own student applications
+    // - Staff (Tutors) see only their own staff applications
+    // - Admins see everything (no restriction added here)
     if (am_is_student()) {
         $where[] = "l.applicant_type = 'Student' AND l.applicant_id = ?";
         $params[] = am_student_id($pdo);
     } elseif (am_is_staff()) {
-        $ids = array_keys(am_classes($pdo));
-        $scope = "(l.applicant_type = 'Staff' AND l.applicant_id = ?)";
+        $where[] = "l.applicant_type = 'Staff' AND l.applicant_id = ?";
         $params[] = am_staff_id($pdo);
-
-        if ($ids) {
-            $marks = implode(',', array_fill(0, count($ids), '?'));
-            $scope .= " OR (l.applicant_type = 'Student' AND l.applicant_id IN (
-                            SELECT student_id FROM students
-                            WHERE student_class IN ($marks)
-                            UNION
-                            SELECT student_id FROM student_enrolments
-                            WHERE class_id IN ($marks)))";
-            $params = array_merge($params, $ids, $ids);
-        }
-
-        $where[] = "($scope)";
     }
 
     if (!empty($f['status']) && in_array($f['status'], LV_STATUSES, true)) {
@@ -321,7 +311,7 @@ function lv_person_name(PDO $pdo, ?string $id): string
 
 
 /* =========================================================
-   4. CHECKING AND WRITING
+4. CHECKING AND WRITING
    ========================================================= */
 
 /** leave_id is VARCHAR(12): "LV" + 10 characters. */
@@ -440,7 +430,7 @@ function lv_reject_reason(PDO $pdo, string $leaveId): ?string
 
 
 /* =========================================================
-   5. MEDICAL CERTIFICATE (file upload)
+5. MEDICAL CERTIFICATE (file upload)
    ========================================================= */
 
 function lv_mc_dir(): string
@@ -543,19 +533,9 @@ function lv_delete_mc(?string $stored): void
 
 
 /* =========================================================
-   6. UPDATE ATTENDANCE FROM APPROVED LEAVE
+6. UPDATE ATTENDANCE FROM APPROVED LEAVE
    ========================================================= */
 
-/**
- * For an Approved STUDENT leave, mark the student Excused on every class
- * day from the leave start up to today.
- *  - class day  = the class has a timetable slot on that weekday
- *  - skipped    = holidays / non-tuition days and future dates
- *  - Present, Late and Excused records are never changed
- *  - Absent records become Excused; missing records are added
- *
- * @return array{added:int,changed:int,kept:int}
- */
 function lv_sync_attendance(PDO $pdo, array $leave): array
 {
     $count = ['added' => 0, 'changed' => 0, 'kept' => 0];
@@ -601,7 +581,7 @@ function lv_sync_attendance(PDO $pdo, array $leave): array
             }
 
             if (!$byDay) {
-                continue;   // no timetable: we cannot tell which days the class meets
+                continue;
             }
 
             $existing = $pdo->prepare(
@@ -682,48 +662,15 @@ function lv_sync_message(array $c): string
 
 
 /* =========================================================
-   7. SCREEN HELPERS
+7. SCREEN HELPERS
    ========================================================= */
 
-/** Menu, language switcher and flash message shown on every Module 6 page. */
 function lv_nav(string $active = ''): void
 {
-    $links = [
-        'index'  => ['index.php', 'lv.nav.home'],
-        'view'   => ['view_leave.php', 'lv.nav.view'],
-        'status' => ['leave_status.php', 'lv.nav.status'],
-    ];
-
-    if (!am_is_admin()) {
-        $links = array_merge(
-            array_slice($links, 0, 1, true),
-            ['apply' => ['apply_leave.php', 'lv.nav.apply']],
-            array_slice($links, 1, null, true),
-            ['mc' => ['upload_mc.php', 'lv.nav.mc']]
-        );
-    }
-
-    if (lv_is_reviewer()) {
-        $links['approve'] = ['approve_leave.php', 'lv.nav.approve'];
-        $links['absence'] = ['approved_absence.php', 'lv.nav.absence'];
-    }
-
     echo '<link rel="stylesheet" href="'
         . h(url('assets/css/attendance_module.css')) . '">';
     echo '<link rel="stylesheet" href="'
         . h(url('assets/css/leave_module.css')) . '">';
-
-    echo '<div class="lv-bar">';
-    echo '<nav class="am-nav" aria-label="' . h(t('lv.title')) . '">';
-
-    foreach ($links as $key => [$file, $label]) {
-        echo '<a href="' . h(url('leave/' . $file)) . '"'
-            . ($key === $active ? ' class="active"' : '') . '>'
-            . h(t($label)) . '</a>';
-    }
-
-    echo '</nav>';
-    echo '</div>';
 
     am_show_flash();
 }
@@ -769,7 +716,6 @@ function lv_status_select(string $name, string $selected): string
     return $html . '</select>';
 }
 
-/** Translated "Page 1 of 3  Previous Next" links. */
 function lv_pager(int $total, int $page, array $query): string
 {
     $pages = max(1, (int) ceil($total / AM_PAGE_SIZE));
@@ -793,18 +739,20 @@ function lv_pager(int $total, int $page, array $query): string
 
 
 /* =========================================================
-   8. WHAT THE OWNER MAY DO WITH A LEAVE
+8. WHAT THE OWNER / REVIEWER MAY DO WITH A LEAVE
    ========================================================= */
 
-/** Pending leave of your own (not an absence recorded by staff). */
 function lv_can_edit(PDO $pdo, array $leave): bool
 {
+    if (am_is_admin()) {
+        return true;
+    }
+
     return lv_is_owner($pdo, $leave)
         && $leave['status'] === 'Pending'
         && $leave['leave_type'] !== LV_PRE_APPROVED;
 }
 
-/** Pending, or Approved but not started yet. */
 function lv_can_cancel(PDO $pdo, array $leave): bool
 {
     if (!lv_is_owner($pdo, $leave) || $leave['leave_type'] === LV_PRE_APPROVED) {

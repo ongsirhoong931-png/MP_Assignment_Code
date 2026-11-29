@@ -237,7 +237,6 @@ function att_within_window(array $lesson): bool
 
 function att_code(array $session): string
 {
-    // Directly return the generated 6-digit attendance code from the database session record
     return (string) ($session['attendance_code'] ?? '------');
 }
 
@@ -262,7 +261,8 @@ function att_teacher_lesson(
             s.closed_at,
             c.grade_level,
             c.section,
-            c.academic_year
+            c.academic_year,
+            sub.subject_name
 
         FROM attendance_lessons l
 
@@ -271,6 +271,12 @@ function att_teacher_lesson(
 
         LEFT JOIN attendance_sessions s
             ON s.lesson_id = l.lesson_id
+
+        LEFT JOIN timetable_schedules ts
+            ON ts.class_id = l.class_id
+
+        LEFT JOIN subjects sub
+            ON sub.subject_id = ts.subject_id
 
         WHERE l.lesson_id = ?
           AND l.teacher_id = ?

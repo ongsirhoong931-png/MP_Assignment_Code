@@ -1,4 +1,3 @@
-
 <?php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/role_check.php';
@@ -146,88 +145,103 @@ $pageTitle = 'Edit Timetable';
 require __DIR__ . '/../includes/header.php';
 ?>
 
-<h1>Edit Timetable — <?= h($id) ?></h1>
+<div style="max-width: 850px; margin: 0 auto;">
+    <div style="margin-bottom: 24px;">
+        <h1 style="margin: 0;">Edit Timetable &mdash; <?= h($id) ?></h1>
+        <p style="margin: 4px 0 0 0;">Modify class schedule, timing, and room assignments.</p>
+    </div>
 
-<?php foreach ($errors as $error): ?>
-    <p class="error"><?= h($error) ?></p>
-<?php endforeach; ?>
+    <?php foreach ($errors as $error): ?>
+        <p class="error" style="text-align: center; background: rgba(255,107,107,0.1); padding: 12px; border-radius: 8px; margin-bottom: 16px; color: #ff6b6b;"><?= h($error) ?></p>
+    <?php endforeach; ?>
 
-<section class="panel">
-<form method="post">
+    <section class="panel" style="padding: 28px;">
+    <form method="post">
+        <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+        <input type="hidden" name="schedule_id" value="<?= h($id) ?>">
 
-    <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-    <input type="hidden" name="schedule_id" value="<?= h($id) ?>">
+        <!-- Responsive 2-Column Grid -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; margin-bottom: 24px;">
 
-    <label>Class
-        <select name="class_id" required>
-            <?php foreach ($classes as $c): ?>
-                <option value="<?= h($c['class_id']) ?>"
-                    <?= $schedule['class_id'] === $c['class_id'] ? 'selected' : '' ?>>
-                    <?= h($c['class_id'] . ' - ' . $c['grade_level'] . ' ' . $c['section']) ?>
-                </option>
-            <?php endforeach; ?>
-        </select>
-    </label>
+            <label style="margin: 0;">Class
+                <select name="class_id" style="height: 42px; width: 100%; box-sizing: border-box; margin-top: 6px;" required>
+                    <?php foreach ($classes as $c): ?>
+                        <option value="<?= h($c['class_id']) ?>"
+                            <?= $schedule['class_id'] === $c['class_id'] ? 'selected' : '' ?>>
+                            <?= h($c['class_id'] . ' - ' . $c['grade_level'] . ' ' . $c['section']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
 
-    <label>Subject
-        <select name="subject_id" required>
-            <?php foreach ($subjects as $s): ?>
-                <option value="<?= h($s['subject_id']) ?>"
-                    <?= $schedule['subject_id'] === $s['subject_id'] ? 'selected' : '' ?>>
-                    <?= h($s['subject_name']) ?>
-                </option>
-            <?php endforeach; ?>
-        </select>
-    </label>
+            <label style="margin: 0;">Subject
+                <select name="subject_id" style="height: 42px; width: 100%; box-sizing: border-box; margin-top: 6px;" required>
+                    <?php foreach ($subjects as $s): ?>
+                        <option value="<?= h($s['subject_id']) ?>"
+                            <?= $schedule['subject_id'] === $s['subject_id'] ? 'selected' : '' ?>>
+                            <?= h($s['subject_name']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
 
-    <label>Assigned Tutor
-        <select name="assigned_staff_id">
-            <option value="">Not Assigned</option>
-            <?php foreach ($staff as $s): ?>
-                <option value="<?= h($s['staff_id']) ?>"
-                    <?= $schedule['assigned_staff_id'] === $s['staff_id'] ? 'selected' : '' ?>>
-                    <?= h($s['staff_name']) ?>
-                </option>
-            <?php endforeach; ?>
-        </select>
-    </label>
+            <label style="margin: 0;">Assigned Tutor
+                <select name="assigned_staff_id" style="height: 42px; width: 100%; box-sizing: border-box; margin-top: 6px;">
+                    <option value="">Not Assigned</option>
+                    <?php foreach ($staff as $s): ?>
+                        <option value="<?= h($s['staff_id']) ?>"
+                            <?= $schedule['assigned_staff_id'] === $s['staff_id'] ? 'selected' : '' ?>>
+                            <?= h($s['staff_name']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
 
-    <label>Day
-        <select name="day_of_week" required>
-            <?php foreach ($days as $day): ?>
-                <option value="<?= h($day) ?>"
-                    <?= $schedule['day_of_week'] === $day ? 'selected' : '' ?>>
-                    <?= h($day) ?>
-                </option>
-            <?php endforeach; ?>
-        </select>
-    </label>
+            <label style="margin: 0;">Day
+                <select name="day_of_week" style="height: 42px; width: 100%; box-sizing: border-box; margin-top: 6px;" required>
+                    <?php foreach ($days as $day): ?>
+                        <option value="<?= h($day) ?>"
+                            <?= $schedule['day_of_week'] === $day ? 'selected' : '' ?>>
+                            <?= h($day) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
 
-    <label>Start Time
-        <input type="time" name="start_time"
-               value="<?= h(substr($schedule['start_time'], 0, 5)) ?>"
-               required>
-    </label>
+            <label style="margin: 0;">Start Time
+                <input type="time" name="start_time"
+                       value="<?= h(substr($schedule['start_time'], 0, 5)) ?>"
+                       style="height: 42px; width: 100%; box-sizing: border-box; margin-top: 6px;" required>
+            </label>
 
-    <label>End Time
-        <input type="time" name="end_time"
-               value="<?= h(substr($schedule['end_time'], 0, 5)) ?>"
-               required>
-    </label>
+            <label style="margin: 0;">End Time
+                <input type="time" name="end_time"
+                       value="<?= h(substr($schedule['end_time'], 0, 5)) ?>"
+                       style="height: 42px; width: 100%; box-sizing: border-box; margin-top: 6px;" required>
+            </label>
 
-    <label>Room Number
-        <input name="room_number" maxlength="50"
-               value="<?= h($schedule['room_number']) ?>">
-    </label>
+            <label style="margin: 0;">Room Number
+                <input type="text" name="room_number" maxlength="50"
+                       value="<?= h($schedule['room_number'] ?? '') ?>"
+                       style="height: 42px; width: 100%; box-sizing: border-box; margin-top: 6px;">
+            </label>
 
-    <label>Room Type
-        <input name="room_type" maxlength="60"
-               value="<?= h($schedule['room_type']) ?>">
-    </label>
+            <label style="margin: 0;">Room Type
+                <input type="text" name="room_type" maxlength="60"
+                       value="<?= h($schedule['room_type'] ?? '') ?>"
+                       style="height: 42px; width: 100%; box-sizing: border-box; margin-top: 6px;">
+            </label>
 
-    <button type="submit">Update Timetable</button>
-    <a href="<?= h(url('class_management/timetable.php')) ?>">Cancel</a>
-</form>
-</section>
+        </div>
+
+        <div style="display: flex; gap: 12px; margin-top: 24px;">
+            <button type="submit" style="flex: 1; height: 42px;">Update Timetable</button>
+            <a href="<?= h(url('class_management/timetable.php')) ?>" class="button button-outline" style="flex: 1; height: 42px; text-align: center; display: inline-flex; align-items: center; justify-content: center; text-decoration: none;">
+                Cancel
+            </a>
+        </div>
+    </form>
+    </section>
+</div>
 
 <?php require __DIR__ . '/../includes/footer.php'; ?>

@@ -1,111 +1,226 @@
-<?php
-require_once __DIR__ . '/../includes/material_functions.php';
 
-mat_require_role(['admin', 'staff', 'student']);
+<?php
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/role_check.php';
+
+allow_roles('admin', 'staff', 'student');
+
+$role = (string) (me()['role'] ?? '');
 
 $pageTitle = 'Study Materials';
-$extraCss  = ['assets/css/material.css'];
-$canCreate = in_array(mat_role(), ['admin', 'staff'], true);
+$extraCss = ['assets/css/material-pages.css'];
 
-[$subjects, $error] = mat_subjects_for_user();
+$materials = [];
+$loadError = false;
 
-$subjectId = $_GET['subject'] ?? '';
-$current   = null;
-foreach ($subjects as $s) {
-    if ($s['subject_id'] === $subjectId) {
-        $current = $s;
+try {
+    // Admin can view all materials.
+    // Staff and students can view published materials only.
+    $sql = "
+        SELECT
+            m.*,
+            s.subject_name
+        FROM study_materials m
+        LEFT JOIN subjects s
+            ON s.subject_id = m.subject_id
+    ";
+
+    if ($role !== 'admin') {
+        $sql .= " WHERE m.is_published = 1";
     }
+
+    // Use the columns used by the existing material module.
+    $sql .= "
+        ORDER BY m.release_date DESC, m.material_id DESC
+    ";
+
+    $stmt = $pdo->query($sql);
+    $materials = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+} catch (Throwable $e) {
+    error_log('Study Materials Error: ' . $e->getMessage());
+    $loadError = true;
 }
-$materials = $current ? mat_list($subjectId) : [];
 
 require __DIR__ . '/../includes/header.php';
 ?>
-<?php mat_css(); ?>
-<?php mat_confirm_assets(); ?>
-<div class="material-container">
 
-    <div class="material-head">
-        <h1>Study Materials</h1>
-        <?php if ($canCreate): ?>
-            <a class="button" href="<?= h(url('materials/create_material.php')) ?>">+ Add Material</a>
-        <?php endif; ?>
-    </div>
+<link rel="stylesheet"
+      href="<?= h(url('assets/css/material-pages.css')) ?>">
 
-    <?php if ($error): ?>
-        <div class="material-alert material-alert-error"><?= h($error) ?></div>
-    <?php else: ?>
+<div class="materials-page">
 
-        <div class="subject-grid">
-            <?php foreach ($subjects as $s): ?>
-                <a class="subject-card" style="text-decoration:none;color:inherit"
-                   href="<?= h(url('materials/index.php?subject=' . urlencode($s['subject_id']))) ?>">
-                    <h3><?= h($s['subject_name']) ?></h3>
-                    <p><?= h($s['subject_code']) ?></p>
-                    <span class="material-badge"><?= (int) $s['material_count'] ?> material(s)</span>
-                </a>
-            <?php endforeach; ?>
+    <!-- Page Header -->
+    <div class="materials-header">
+
+        <div class="materials-heading">
+            <h1>Study Materials</h1>
+            <p>Access and manage learning resources and lecture PDFs.</p>
         </div>
 
-        <?php if ($current): ?>
-            <h2><?= h($current['subject_code'] . ' - ' . $current['subject_name']) ?></h2>
-
-            <?php if (!$materials): ?>
-                <p>No materials yet.</p>
-            <?php else: ?>
-                <table class="material-table">
-                    <tr>
-                        <th>Title</th>
-                        <th>Class</th>
-                        <th>Type</th>
-                        <th>Release</th>
-                        <?php if ($canCreate): ?><th>Status</th><?php endif; ?>
-                        <th>Actions</th>
-                    </tr>
-                    <?php foreach ($materials as $m): ?>
-                        <?php $manage = mat_can_manage($m); ?>
-                        <tr>
-                            <td><?= h($m['title']) ?></td>
-                            <td><?= h(($m['grade_level'] ?? '') . ' ' . ($m['section'] ?? '')) ?></td>
-                            <td><?= h($m['content_type']) ?></td>
-                            <td><?= h($m['release_date'] ?? '-') ?></td>
-                            <?php if ($canCreate): ?>
-                                <td>
-                                    <span class="material-badge <?= $m['is_published'] ? 'badge-published' : 'badge-draft' ?>">
-                                        <?= $m['is_published'] ? 'Published' : 'Draft' ?>
-                                    </span>
-                                </td>
-                            <?php endif; ?>
-                            <td class="material-row-actions">
-                                <a href="<?= h(url('materials/view_material.php?id=' . urlencode($m['material_id']))) ?>">View</a>
-
-                                <?php if ($manage): ?>
-                                    <a href="<?= h(url('materials/edit_material.php?id=' . urlencode($m['material_id']))) ?>">Edit</a>
-                                    <a href="<?= h(url('materials/view_material.php?id=' . urlencode($m['material_id']) . '#attachments')) ?>">Attach</a>
-
-                                    <form method="post" style="display:inline"
-                                          action="<?= h(url($m['is_published'] ? 'materials/ubpublish_material.php' : 'materials/publish_material.php')) ?>">
-                                        <input type="hidden" name="id" value="<?= h($m['material_id']) ?>">
-<input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-                                        <button type="submit" class="link-button"><?= $m['is_published'] ? 'Unpublish' : 'Publish' ?></button>
-                                    </form>
-
-                                    <form method="post" style="display:inline"
-                                          action="<?= h(url('materials/delete_material.php')) ?>"
-                                          data-confirm="Delete this material and its attachments?">
-                                        <input type="hidden" name="id" value="<?= h($m['material_id']) ?>">
-<input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-                                        <button type="submit" class="link-button">Delete</button>
-                                    </form>
-                                <?php endif; ?>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
-                </table>
-            <?php endif; ?>
-        <?php else: ?>
-            <p>Click a subject to see its materials.</p>
+        <?php if ($role === 'admin'): ?>
+            <a href="<?= h(url('materials/create_material.php')) ?>"
+               class="material-add-btn">
+                <span>+</span> Add Material
+            </a>
         <?php endif; ?>
 
+    </div>
+
+    <!-- Database Error -->
+    <?php if ($loadError): ?>
+
+        <div class="materials-alert">
+            <strong>Unable to load study materials.</strong>
+            <p>Please check your database configuration and study_materials table.</p>
+        </div>
+
+    <!-- Empty State -->
+    <?php elseif (empty($materials)): ?>
+
+        <div class="materials-empty">
+
+            <div class="materials-empty-icon">📚</div>
+
+            <h2>No study materials available yet</h2>
+
+            <p>
+                <?php if ($role === 'admin'): ?>
+                    Click the Add Material button to upload your first document.
+                <?php else: ?>
+                    Check back later when new learning resources are published.
+                <?php endif; ?>
+            </p>
+
+        </div>
+
+    <!-- Material List -->
+    <?php else: ?>
+
+        <div class="materials-toolbar">
+            <div>
+                <h2>Available Resources</h2>
+                <p>
+                    <?= count($materials) ?>
+                    <?= count($materials) === 1 ? 'material' : 'materials' ?> found
+                </p>
+            </div>
+        </div>
+
+        <div class="materials-grid">
+
+            <?php foreach ($materials as $mat): ?>
+
+                <?php
+                    $materialId = $mat['material_id'];
+
+                    $title = $mat['title'] ?? 'Untitled Material';
+
+                    $description = $mat['description']
+                        ?? 'No description provided.';
+
+                    $subject = $mat['subject_name']
+                        ?? 'General';
+
+                    $date = !empty($mat['release_date'])
+                        ? date('d M Y', strtotime($mat['release_date']))
+                        : 'No release date';
+
+                    $isPublished = (int)($mat['is_published'] ?? 0) === 1;
+                ?>
+
+                <article class="material-card">
+
+                    <!-- Card Header -->
+                    <div class="material-card-top">
+
+                        <span class="material-subject">
+                            <?= h($subject) ?>
+                        </span>
+
+                        <span class="material-date">
+                            <?= h($date) ?>
+                        </span>
+
+                    </div>
+
+                    <!-- Card Content -->
+                    <div class="material-card-content">
+
+                        <h3><?= h($title) ?></h3>
+
+                        <p class="material-description">
+                            <?= h($description) ?>
+                        </p>
+
+                        <div class="material-type">
+                            📄 <?= h($mat['content_type'] ?? 'Document') ?>
+                        </div>
+
+                    </div>
+
+                    <!-- Card Footer -->
+                    <div class="material-card-bottom">
+
+                        <span class="material-status <?= $isPublished ? 'published' : 'draft' ?>">
+                            <span class="status-dot"></span>
+                            <?= $isPublished ? 'Published' : 'Draft' ?>
+                        </span>
+
+                        <div class="material-actions">
+
+                            <a href="<?= h(url(
+                                'materials/view_material.php?id=' . urlencode((string)$materialId)
+                            )) ?>"
+                               class="material-view-btn">
+                                View Material
+                            </a>
+
+                            <?php if ($role === 'admin'): ?>
+
+                                <a href="<?= h(url(
+                                    'materials/edit_material.php?id=' . urlencode((string)$materialId)
+                                )) ?>"
+                                   class="material-icon-btn"
+                                   title="Edit Material">
+                                    ✏️
+                                </a>
+
+                                <form method="post"
+                                      action="<?= h(url('materials/delete_material.php')) ?>"
+                                      class="material-delete-form"
+                                      onsubmit="return confirm('Are you sure you want to delete this material?');">
+
+                                    <input type="hidden"
+                                           name="id"
+                                           value="<?= h($materialId) ?>">
+
+                                    <input type="hidden"
+                                           name="csrf"
+                                           value="<?= h(csrf()) ?>">
+
+                                    <button type="submit"
+                                            class="material-icon-btn delete-btn"
+                                            title="Delete Material">
+                                        🗑️
+                                    </button>
+
+                                </form>
+
+                            <?php endif; ?>
+
+                        </div>
+
+                    </div>
+
+                </article>
+
+            <?php endforeach; ?>
+
+        </div>
+
     <?php endif; ?>
+
 </div>
+
 <?php require __DIR__ . '/../includes/footer.php'; ?>

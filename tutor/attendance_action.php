@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../includes/attendance_functions.php';
+require_once __DIR__ . '/../includes/attendance_module.php';
 
 att_require_role('staff');
 
@@ -37,7 +38,6 @@ try {
     $staffId = att_staff_id();
 
     // Fallback: Get staff ID from user_accounts
-    // if it is not stored in the login session.
     if (empty($staffId)) {
 
         $stmt = $pdo->prepare("
@@ -124,7 +124,6 @@ try {
             );
         }
 
-        // Generate a unique 6-digit numeric code matching table schema
         $attendanceCode = '';
         $isUnique = false;
         $attempts = 0;
@@ -199,7 +198,7 @@ try {
         $message = 'Attendance is now open.';
 
     // ==========================================
-    // 6. CLOSE ATTENDANCE
+    // 6. CLOSE ATTENDANCE & AUTO-MARK ABSENT
     // ==========================================
 
     } else {
@@ -221,7 +220,22 @@ try {
             $session['session_id']
         ]);
 
-        $message = 'Attendance has been closed.';
+        // Automatically assign 'Absent' to students who didn't take the attendance code
+        $classId = $lesson['class_id'];
+        $date = date('Y-m-d', strtotime($lesson['lesson_date'] ?? $lesson['starts_at']));
+        $scheduleId = $lesson['schedule_id'];
+        
+        $students = am_students_in_class($pdo, $classId);
+        $existing = am_existing_status_map($pdo, $classId, $date);
+
+        foreach ($students as $student) {
+            $studentId = $student['student_id'];
+            if (!isset($existing[$studentId])) {
+                am_upsert($pdo, $studentId, $classId, $date, 'Absent', $scheduleId, $staffId);
+            }
+        }
+
+        $message = 'Attendance closed. Unsubmitted students marked as Absent.';
     }
 
     // ==========================================

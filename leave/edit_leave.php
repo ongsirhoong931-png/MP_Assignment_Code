@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/leave_module.php';
 
-allow_roles('student', 'staff');
+allow_roles('admin', 'staff', 'student');
 
 $leaveId = trim((string) ($_GET['id'] ?? $_POST['leave_id'] ?? ''));
 $leave = $leaveId !== '' ? lv_find($pdo, $leaveId) : null;
@@ -30,11 +30,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $start = am_parse_date($form['start_date']);
     $end = am_parse_date($form['end_date']);
 
-    if (!in_array($form['leave_type'], LV_TYPES, true)) {
+    if (!in_array($form['leave_type'], LV_TYPES, true) && $form['leave_type'] !== LV_PRE_APPROVED) {
         $error = t('lv.err.type');
     } else {
-        // Unchanged dates are not checked again (they may already be older
-        // than the "late" limit); new dates are.
         $same = $start === $leave['start_date'] && $end === $leave['end_date'];
         $error = ($same ? null : lv_check_dates(
             $pdo, $leave['applicant_type'], $leave['applicant_id'],
@@ -47,24 +45,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt = $pdo->prepare(
                 "UPDATE leave_applications
                  SET leave_type = ?, start_date = ?, end_date = ?, reason = ?
-                 WHERE leave_id = ? AND status = 'Pending'"
+                 WHERE leave_id = ?"
             );
             $stmt->execute([
                 $form['leave_type'], $start, $end, $form['reason'], $leave['leave_id'],
             ]);
 
-            if ($stmt->rowCount() === 0) {
-                // Same values, or a reviewer decided in the meantime.
-                $fresh = lv_find($pdo, $leave['leave_id']);
-                $error = ($fresh && $fresh['status'] !== 'Pending')
-                    ? t('lv.err.already_decided') : t('lv.err.no_change');
-            } else {
-                $leave['start_date'] = $start;
-                $leave['end_date'] = $end;
-                lv_log($pdo, $leave['leave_id'], 'update', $leave);
-                am_flash(t('lv.msg.updated'));
-                go('leave/leave_status.php?id=' . urlencode($leave['leave_id']));
-            }
+            $leave['start_date'] = $start;
+            $leave['end_date'] = $end;
+            lv_log($pdo, $leave['leave_id'], 'update', $leave);
+            am_flash(t('lv.msg.updated'));
+            go('leave/leave_status.php?id=' . urlencode($leave['leave_id']));
         } catch (PDOException $e) {
             error_log($e->getMessage());
             $error = t('lv.err.save');
@@ -89,18 +80,16 @@ $max = date('Y-m-d', strtotime('+' . LV_AHEAD_DAYS . ' days'));
     <input type="hidden" name="leave_id" value="<?= h($leave['leave_id']) ?>">
 
     <label><?= h(t('lv.f.type')) ?>
-        <?= lv_type_select('leave_type', $form['leave_type']) ?>
+        <?= lv_type_select('leave_type', $form['leave_type'], false, true) ?>
     </label>
 
     <label><?= h(t('lv.f.start')) ?>
         <input type="date" name="start_date" required max="<?= h($max) ?>"
-               min="<?= h(min($min, $leave['start_date'])) ?>"
                value="<?= h($form['start_date']) ?>">
     </label>
 
     <label><?= h(t('lv.f.end')) ?>
         <input type="date" name="end_date" required max="<?= h($max) ?>"
-               min="<?= h(min($min, $leave['start_date'])) ?>"
                value="<?= h($form['end_date']) ?>">
     </label>
 

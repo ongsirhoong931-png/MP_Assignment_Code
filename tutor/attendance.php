@@ -85,7 +85,8 @@ if ($staffId !== '') {
             c.section,
             s.session_id,
             s.attendance_code,
-            s.status
+            s.status,
+            sub.subject_name
         FROM attendance_lessons l
 
         -- Ensure it instantly disappears if deleted from timetable schedules
@@ -94,6 +95,9 @@ if ($staffId !== '') {
 
         INNER JOIN classes c
             ON c.class_id = l.class_id
+
+        LEFT JOIN subjects sub
+            ON sub.subject_id = t.subject_id
 
         LEFT JOIN attendance_sessions s
             ON s.lesson_id = l.lesson_id
@@ -152,9 +156,7 @@ require __DIR__ . '/../includes/header.php';
 
                 <div class="att-card-top">
                     <h2>
-                        <?= h($lesson['grade_level']) ?>
-                        -
-                        <?= h($lesson['section']) ?>
+                        <?= h($lesson['subject_name'] ?? 'Class Session') ?>
                     </h2>
 
                     <span class="att-status <?= h($status) ?>">
@@ -167,13 +169,12 @@ require __DIR__ . '/../includes/header.php';
                 </div>
 
                 <p>
-                    <?= h(
-                        $lesson['topic'] ?: 'Class Session'
-                    ) ?>
+                    <strong>Class:</strong>
+                    <?= h($lesson['grade_level']) ?> - <?= h($lesson['section']) ?>
                 </p>
 
                 <p>
-                    <strong>Class:</strong>
+                    <strong>Time:</strong>
                     <?= h(date(
                         'd M Y, h:i A',
                         strtotime($lesson['starts_at'])
@@ -252,16 +253,6 @@ require __DIR__ . '/../includes/header.php';
                     <?php endif; ?>
 
                 </form>
-
-                <?php if ($sessionId): ?>
-                    <a class="att-link"
-                       href="<?= h(url(
-                           'tutor/attendance_records.php?session_id='
-                           . (int) $sessionId
-                       )) ?>">
-                        View Attendance Records
-                    </a>
-                <?php endif; ?>
 
                 <?php if (!$allowed): ?>
                     <p class="att-small">

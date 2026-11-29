@@ -4,7 +4,38 @@ require_once __DIR__ . '/../includes/role_check.php';
 
 allow_roles('admin', 'staff', 'student');
 
+// Compatibility helper functions if not already defined
+if (!function_exists('am_flash')) {
+    function am_flash($message, $type = 'success') {
+        $_SESSION['flash'] = ['message' => $message, 'type' => $type];
+    }
+}
+
+if (!function_exists('go')) {
+    function go($url) {
+        header('Location: ' . $url);
+        exit;
+    }
+}
+
 $id = trim($_GET['id'] ?? '');
+
+// If no ID is provided in the URL and a student is logged in, automatically load their student ID
+if ($id === '' && function_exists('am_is_student') && am_is_student() && function_exists('am_student_id')) {
+    $id = (string) am_student_id($pdo);
+}
+
+if ($id === '' && logged_in() && (me()['role'] ?? '') === 'student') {
+    $stmt = $pdo->prepare("
+        SELECT student_id
+        FROM user_accounts
+        WHERE user_id = ?
+          AND role = 'student'
+        LIMIT 1
+    ");
+    $stmt->execute([me()['id']]);
+    $id = (string) ($stmt->fetchColumn() ?: '');
+}
 
 if ($id === '') {
     http_response_code(400);
@@ -23,6 +54,81 @@ if (me()['role'] === 'student') {
     if ($stmt->fetchColumn() !== $id) {
         http_response_code(403);
         exit('Access denied.');
+    }
+}
+
+// JSON Avatar Storage helper functions
+$avatarFileJson = __DIR__ . '/../uploads/avatars/student_avatars.json';
+function get_student_avatars() {
+    global $avatarFileJson;
+    if (file_exists($avatarFileJson)) {
+        $data = json_decode(file_get_contents($avatarFileJson), true);
+        if (is_array($data)) return $data;
+    }
+    return [];
+}
+function save_student_avatars($avatars) {
+    global $avatarFileJson;
+    $dir = dirname($avatarFileJson);
+    if (!is_dir($dir)) {
+        mkdir($dir, 0755, true);
+    }
+    file_put_contents($avatarFileJson, json_encode($avatars, JSON_PRETTY_PRINT));
+}
+
+// Handle Form Actions (Avatar Upload, Delete, and Contact Info Update)
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (function_exists('require_post')) {
+        require_post();
+    }
+    $action = $_POST['action'] ?? '';
+
+    $avatars = get_student_avatars();
+
+    if ($action === 'upload_avatar' && isset($_FILES['avatar'])) {
+        $file = $_FILES['avatar'];
+        if ($file['error'] === UPLOAD_ERR_OK) {
+            $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+            $allowed = ['jpg', 'jpeg', 'png', 'webp'];
+            if (in_array($ext, $allowed, true)) {
+                $dir = __DIR__ . '/../uploads/avatars/';
+                if (!is_dir($dir)) {
+                    mkdir($dir, 0755, true);
+                }
+                $fileName = 'student_' . $id . '_' . time() . '.' . $ext;
+                if (move_uploaded_file($file['tmp_name'], $dir . $fileName)) {
+                    if (!empty($avatars[$id]) && file_exists(__DIR__ . '/../' . $avatars[$id])) {
+                        @unlink(__DIR__ . '/../' . $avatars[$id]);
+                    }
+                    $avatars[$id] = 'uploads/avatars/' . $fileName;
+                    save_student_avatars($avatars);
+                    am_flash('Profile picture updated successfully.');
+                } else {
+                    am_flash('Failed to move uploaded file.', 'error');
+                }
+            } else {
+                am_flash('Invalid image format. Allowed: JPG, PNG, WEBP.', 'error');
+            }
+        } else {
+            am_flash('Please select a valid image file.', 'error');
+        }
+        go(url('student_management/view_student.php?id=' . urlencode($id)));
+    } elseif ($action === 'delete_avatar') {
+        if (!empty($avatars[$id]) && file_exists(__DIR__ . '/../' . $avatars[$id])) {
+            @unlink(__DIR__ . '/../' . $avatars[$id]);
+        }
+        unset($avatars[$id]);
+        save_student_avatars($avatars);
+        am_flash('Profile picture removed.');
+        go(url('student_management/view_student.php?id=' . urlencode($id)));
+    } elseif ($action === 'update_profile') {
+        $email = trim((string) ($_POST['student_email'] ?? ''));
+        $phone = trim((string) ($_POST['student_phone_number'] ?? ''));
+
+        $stmt = $pdo->prepare("UPDATE students SET student_email = ?, student_phone_number = ? WHERE student_id = ?");
+        $stmt->execute([$email, $phone, $id]);
+        am_flash('Profile updated successfully.');
+        go(url('student_management/view_student.php?id=' . urlencode($id) . (isset($_GET['edit']) ? '&edit=1' : '')));
     }
 }
 
@@ -45,79 +151,133 @@ if (!$student) {
     exit('Student not found.');
 }
 
-$stmt = $pdo->prepare("
-    SELECT c.class_id, c.grade_level, c.section
-    FROM student_enrolments e
-    JOIN classes c ON e.class_id = c.class_id
-    WHERE e.student_id = ?
-    ORDER BY c.grade_level, c.section
-");
+// Retrieve avatar from JSON
+$allAvatars = get_student_avatars();
+$studentAvatar = $allAvatars[$id] ?? null;
 
-$stmt->execute([$id]);
-$enrolments = $stmt->fetchAll();
+$isEditing = isset($_GET['edit']) && $_GET['edit'] === '1';
 
-$pageTitle = 'View Student';
+$pageTitle = 'Student Profile - ' . ($student['student_name'] ?? $id);
 require __DIR__ . '/../includes/header.php';
 ?>
 
-<div style="max-width: 600px; margin: 0 auto;">
-    <div style="margin-bottom: 24px;">
-        <h1 style="margin: 0;">Student Profile</h1>
-        <p style="margin: 4px 0 0 0;">View student details and class enrolments.</p>
-    </div>
-
-    <section class="panel" style="padding: 28px;">
-        <p style="margin-bottom: 12px;"><strong>Student ID:</strong><br><?= h($student['student_id']) ?></p>
-
-        <p style="margin-bottom: 12px;"><strong>Name:</strong><br><?= h($student['student_name']) ?></p>
-
-        <p style="margin-bottom: 12px;"><strong>Email:</strong><br><?= h($student['student_email'] ?? '-') ?></p>
-
-        <p style="margin-bottom: 12px;"><strong>Phone:</strong><br><?= h($student['student_phone_number'] ?? '-') ?></p>
-
-        <p style="margin-bottom: 12px;"><strong>Primary Class:</strong><br><?= h(!empty($student['grade_level']) ? $student['grade_level'] . ' - ' . $student['section'] : 'Not Assigned') ?></p>
-
-        <p style="margin-bottom: 12px;"><strong>Username:</strong><br><?= h($student['username'] ?? 'No Login Account') ?></p>
-
-        <p style="margin-bottom: 20px;"><strong>Account Status:</strong><br>
-            <?php
-            if ($student['is_active'] === null) {
-                echo 'No Account';
-            } else {
-                echo $student['is_active'] ? 'Active' : 'Inactive';
-            }
-            ?>
-        </p>
-
-        <hr style="border: 0; border-top: 1px solid var(--line); margin: 20px 0;">
-
-        <h3 style="margin-bottom: 12px;">Enrolled Classes</h3>
-
-        <?php if (!$enrolments): ?>
-            <p style="margin-bottom: 20px;">No class enrolments found.</p>
-        <?php else: ?>
-            <ul style="margin-bottom: 24px; padding-left: 20px;">
-                <?php foreach ($enrolments as $class): ?>
-                    <li style="margin-bottom: 6px;">
-                        <?= h($class['class_id']) ?> - <?= h($class['grade_level'] . ' - ' . $class['section']) ?>
-                    </li>
-                <?php endforeach; ?>
-            </ul>
-        <?php endif; ?>
-
-        <div style="display: flex; gap: 12px; align-items: center; margin-top: 24px;">
-            <?php if (me()['role'] === 'admin'): ?>
-                <a class="button" style="flex: 1; text-align: center; display: inline-flex; align-items: center; justify-content: center;" href="<?= h(url(
-                    'student_management/edit_student.php?id=' .
-                    urlencode($id)
-                )) ?>">Edit Student</a>
+<div style="max-width: 600px; margin: 0 auto; padding-bottom: 40px;">
+    
+    <!-- Profile Card Container -->
+    <div class="am-card" style="background: rgba(25, 20, 35, 0.95); border: 1px solid rgba(139, 124, 246, 0.2); border-radius: 16px; padding: 36px; text-align: center; box-shadow: 0 8px 32px rgba(0,0,0,0.3);">
+        
+        <!-- Avatar Section with Camera Upload Badge -->
+        <div style="position: relative; width: 110px; height: 110px; margin: 0 auto 20px auto;">
+            <?php if (!empty($studentAvatar) && file_exists(__DIR__ . '/../' . $studentAvatar)): ?>
+                <img src="<?= h(url($studentAvatar)) ?>" alt="Avatar" style="width: 110px; height: 110px; border-radius: 50%; object-fit: cover; border: 3px solid rgba(139, 124, 246, 0.5);">
+            <?php else: ?>
+                <div style="width: 110px; height: 110px; border-radius: 50%; background: rgba(139, 124, 246, 0.2); display: flex; align-items: center; justify-content: center; font-size: 42px; font-weight: bold; color: #8bf6c6; border: 3px solid rgba(139, 124, 246, 0.5);">
+                    <?= h(strtoupper(substr($student['student_name'] ?? 'S', 0, 1))) ?>
+                </div>
             <?php endif; ?>
 
-            <a href="<?= h(url('student_management/index.php')) ?>" class="button button-outline" style="flex: 1; text-align: center; display: inline-flex; align-items: center; justify-content: center;">
-                Back
-            </a>
+            <label for="avatar-input" style="position: absolute; bottom: 0; right: 0; width: 34px; height: 34px; background: #6c5ce7; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 2px solid #191423; font-size: 14px;" title="Upload Avatar">
+                &#128247;
+            </label>
         </div>
-    </section>
+
+        <form id="avatar-form" method="post" enctype="multipart/form-data" style="display: none;">
+            <input type="hidden" name="csrf" value="<?= h(function_exists('csrf') ? csrf() : '') ?>">
+            <input type="hidden" name="action" value="upload_avatar">
+            <input type="file" id="avatar-input" name="avatar" accept="image/png, image/jpeg, image/webp" onchange="document.getElementById('avatar-form').submit();">
+        </form>
+
+        <h2 style="margin: 0 0 6px 0; font-size: 24px; color: #fff;"><?= h($student['student_name']) ?></h2>
+        <p style="margin: 0 0 28px 0; font-size: 14px; color: #a29bfe; font-weight: 500;">Student</p>
+
+        <?php if ($isEditing): ?>
+            <!-- Edit Mode Form for Email & Phone -->
+            <form method="post" action="<?= h(url('student_management/view_student.php?id=' . urlencode($id) . '&edit=1')) ?>">
+                <input type="hidden" name="csrf" value="<?= h(function_exists('csrf') ? csrf() : '') ?>">
+                <input type="hidden" name="action" value="update_profile">
+
+                <div style="text-align: left; display: flex; flex-direction: column; gap: 14px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 24px; font-size: 14px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">
+                        <span style="color: #8c8c9e;">Student ID:</span>
+                        <span style="color: #fff; font-weight: 500;"><?= h($student['student_id']) ?></span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">
+                        <span style="color: #8c8c9e;">Email:</span>
+                        <input type="email" name="student_email" value="<?= h($student['student_email'] ?? '') ?>" required style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.2); color: #fff; padding: 6px 10px; border-radius: 6px; width: 220px;">
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">
+                        <span style="color: #8c8c9e;">Phone:</span>
+                        <input type="text" name="student_phone_number" value="<?= h($student['student_phone_number'] ?? '') ?>" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.2); color: #fff; padding: 6px 10px; border-radius: 6px; width: 220px;">
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">
+                        <span style="color: #8c8c9e;">Primary Class:</span>
+                        <span style="color: #fff; font-weight: 500;"><?= h(!empty($student['grade_level']) ? $student['grade_level'] . ' - ' . $student['section'] : 'Not Assigned') ?></span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">
+                        <span style="color: #8c8c9e;">Username:</span>
+                        <span style="color: #fff; font-weight: 500;"><?= h($student['username'] ?? 'No Login Account') ?></span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 4px;">
+                        <span style="color: #8c8c9e;">Status:</span>
+                        <span style="color: <?= ($student['is_active'] ?? 1) ? '#00b894' : '#ff7675' ?>; font-weight: 600;">
+                            <?= ($student['is_active'] ?? 1) ? 'Active' : 'Inactive' ?>
+                        </span>
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 12px; margin-top: 30px;">
+                    <button type="submit" class="button" style="flex: 1; height: 42px; display: inline-flex; align-items: center; justify-content: center;">Save Changes</button>
+                    <a href="<?= h(url('student_management/view_student.php?id=' . urlencode($id))) ?>" class="button button-outline" style="flex: 1; height: 42px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none;">Cancel</a>
+                </div>
+            </form>
+        <?php else: ?>
+            <!-- View Mode Details Grid -->
+            <div style="text-align: left; display: flex; flex-direction: column; gap: 14px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 24px; font-size: 14px;">
+                <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">
+                    <span style="color: #8c8c9e;">Student ID:</span>
+                    <span style="color: #fff; font-weight: 500;"><?= h($student['student_id']) ?></span>
+                </div>
+                <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">
+                    <span style="color: #8c8c9e;">Email:</span>
+                    <span style="color: #fff; font-weight: 500;"><?= h($student['student_email'] ?? '-') ?></span>
+                </div>
+                <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">
+                    <span style="color: #8c8c9e;">Phone:</span>
+                    <span style="color: #fff; font-weight: 500;"><?= h($student['student_phone_number'] ?? '-') ?></span>
+                </div>
+                <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">
+                    <span style="color: #8c8c9e;">Primary Class:</span>
+                    <span style="color: #fff; font-weight: 500;"><?= h(!empty($student['grade_level']) ? $student['grade_level'] . ' - ' . $student['section'] : 'Not Assigned') ?></span>
+                </div>
+                <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">
+                    <span style="color: #8c8c9e;">Username:</span>
+                    <span style="color: #fff; font-weight: 500;"><?= h($student['username'] ?? 'No Login Account') ?></span>
+                </div>
+                <div style="display: flex; justify-content: space-between; padding-bottom: 4px;">
+                    <span style="color: #8c8c9e;">Status:</span>
+                    <span style="color: <?= ($student['is_active'] ?? 1) ? '#00b894' : '#ff7675' ?>; font-weight: 600;">
+                        <?= ($student['is_active'] ?? 1) ? 'Active' : 'Inactive' ?>
+                    </span>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div style="display: flex; gap: 12px; margin-top: 30px;">
+                <?php if (!empty($studentAvatar)): ?>
+                    <form method="post" style="flex: 1;">
+                        <input type="hidden" name="csrf" value="<?= h(function_exists('csrf') ? csrf() : '') ?>">
+                        <input type="hidden" name="action" value="delete_avatar">
+                        <button type="submit" class="button button-outline" style="width: 100%; height: 42px; border-color: #ff7675; color: #ff7675; display: inline-flex; align-items: center; justify-content: center;" onclick="return confirm('Remove profile picture?');">Delete Photo</button>
+                    </form>
+                <?php endif; ?>
+
+                <a href="<?= h(url('student_management/view_student.php?id=' . urlencode($id) . '&edit=1')) ?>" class="button" style="flex: 1; height: 42px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none;">Edit Profile</a>
+
+                <a href="<?= h(url('index.php')) ?>" class="button button-outline" style="flex: 1; height: 42px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none;">Dashboard</a>
+            </div>
+        <?php endif; ?>
+
+    </div>
 </div>
 
 <?php require __DIR__ . '/../includes/footer.php'; ?>

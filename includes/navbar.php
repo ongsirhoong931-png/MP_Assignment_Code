@@ -10,9 +10,32 @@ $profileUrl = '#';
 $profileImage = '';
 
 if ($account && isset($pdo)) {
-    $stmt = $pdo->prepare("SELECT profile_image FROM user_accounts WHERE user_id = ?");
-    $stmt->execute([$account['id']]);
-    $profileImage = $stmt->fetchColumn();
+    // 1. Check database profile_image column if it exists
+    try {
+        $stmt = $pdo->prepare("SELECT profile_image FROM user_accounts WHERE user_id = ?");
+        $stmt->execute([$account['id']]);
+        $profileImage = $stmt->fetchColumn();
+    } catch (Exception $e) {
+        // Column might not exist in user_accounts, ignore
+    }
+
+    // 2. If student and no profileImage yet, check student JSON avatars file
+    if ($role === 'student') {
+        $studentId = $account['student_id'] ?? '';
+        if ($studentId === '') {
+            $stmt = $pdo->prepare("SELECT student_id FROM user_accounts WHERE user_id = ? LIMIT 1");
+            $stmt->execute([$account['id']]);
+            $studentId = (string) ($stmt->fetchColumn() ?: '');
+        }
+        
+        $avatarFileJson = __DIR__ . '/../uploads/avatars/student_avatars.json';
+        if (file_exists($avatarFileJson)) {
+            $avatars = json_decode(file_get_contents($avatarFileJson), true);
+            if (!empty($avatars[$studentId]) && file_exists(__DIR__ . '/../' . $avatars[$studentId])) {
+                $profileImage = $avatars[$studentId];
+            }
+        }
+    }
 }
 
 if ($role === 'admin') {
@@ -21,6 +44,11 @@ if ($role === 'admin') {
     $profileUrl = url('tutor/profile.php');
 } elseif ($role === 'student') {
     $studentId = $account['student_id'] ?? '';
+    if ($studentId === '') {
+        $stmt = $pdo->prepare("SELECT student_id FROM user_accounts WHERE user_id = ? LIMIT 1");
+        $stmt->execute([$account['id']]);
+        $studentId = (string) ($stmt->fetchColumn() ?: '');
+    }
     $profileUrl = url('student_management/view_student.php?id=' . urlencode($studentId));
 }
 ?>

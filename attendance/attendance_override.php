@@ -7,6 +7,13 @@ $classId = trim((string) ($_GET['class_id'] ?? $_POST['class_id'] ?? ''));
 $date = am_parse_date($_GET['date'] ?? $_POST['date'] ?? '') ?? am_today();
 $studentId = trim((string) ($_GET['student_id'] ?? $_POST['student_id'] ?? ''));
 
+// Load classes for searchable datalist
+$classes = $pdo->query("
+    SELECT class_id, grade_level, section
+    FROM classes
+    ORDER BY class_id
+")->fetchAll(PDO::FETCH_ASSOC);
+
 if ($classId !== '' && !isset(am_classes($pdo)[$classId])) {
     $classId = '';
 }
@@ -105,24 +112,53 @@ am_nav('override');
     and is written to the audit log.
 </p>
 
-<form method="get" class="am-filters">
-    <label>Class <?= am_class_select($pdo, 'class_id', $classId) ?></label>
-    <label>Date
+<form method="get" class="am-filters" style="display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 24px;">
+    <div>
+        <label style="display: block; margin-bottom: 4px; font-size: 14px;">Class</label>
+        <div style="height: 42px; display: flex; align-items: center;">
+            <input
+                type="text"
+                name="class_id"
+                list="classes_list"
+                placeholder="Search or select class..."
+                value="<?= h($classId) ?>"
+                style="height: 42px; box-sizing: border-box; margin-top: 0;"
+                required
+            >
+            <datalist id="classes_list">
+                <?php foreach ($classes as $c): ?>
+                    <option value="<?= h($c['class_id']) ?>">
+                        <?= h($c['grade_level'] . ' - ' . $c['section']) ?>
+                    </option>
+                <?php endforeach; ?>
+            </datalist>
+        </div>
+    </div>
+
+    <div>
+        <label style="display: block; margin-bottom: 4px; font-size: 14px;">Date</label>
         <input type="date" name="date" value="<?= h($date) ?>"
-               max="<?= h(am_today()) ?>">
-    </label>
-    <button type="submit">Load students</button>
+               max="<?= h(am_today()) ?>" style="height: 42px; box-sizing: border-box; margin-top: 0;">
+    </div>
+
+    <div style="display: flex; gap: 8px;">
+        <button type="submit" style="height: 42px; padding: 0 20px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;">Load students</button>
+        <?php if ($classId !== ''): ?>
+            <a href="attendance_override.php" class="button button-outline" style="height: 42px; padding: 0 20px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; text-decoration: none;">Clear</a>
+        <?php endif; ?>
+    </div>
 </form>
 
 <?php if ($classId !== '' && $students): ?>
-<form method="post" class="am-card">
+<form method="post" class="am-card" style="margin-bottom: 24px; padding: 20px;">
     <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
     <input type="hidden" name="class_id" value="<?= h($classId) ?>">
     <input type="hidden" name="date" value="<?= h($date) ?>">
 
-    <div class="am-filters">
-        <label>Student
-            <select name="student_id" required>
+    <div class="am-filters" style="display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap;">
+        <div>
+            <label style="display: block; margin-bottom: 4px; font-size: 14px;">Student</label>
+            <select name="student_id" required style="height: 42px; box-sizing: border-box; margin-top: 0; padding: 0 12px; background: inherit; color: inherit; border: 1px solid var(--border-color, #333); border-radius: 6px;">
                 <option value="">Select a student</option>
                 <?php foreach ($students as $s):
                     $sid = $s['student_id']; ?>
@@ -133,14 +169,25 @@ am_nav('override');
                     </option>
                 <?php endforeach; ?>
             </select>
-        </label>
-        <label>New status <?= am_status_select('status', 'Present') ?></label>
-        <label>Reason
+        </div>
+
+        <div>
+            <label style="display: block; margin-bottom: 4px; font-size: 14px;">New status</label>
+            <div style="height: 42px; display: flex; align-items: center;">
+                <?= am_status_select('status', 'Present') ?>
+            </div>
+        </div>
+
+        <div>
+            <label style="display: block; margin-bottom: 4px; font-size: 14px;">Reason</label>
             <input type="text" name="reason" required minlength="5"
                    maxlength="255" size="40"
-                   placeholder="e.g. Tutor forgot to mark; bus delay confirmed">
-        </label>
-        <button type="submit">Apply override</button>
+                   placeholder="e.g. Tutor forgot to mark; bus delay confirmed" style="height: 42px; box-sizing: border-box; margin-top: 0;">
+        </div>
+
+        <div>
+            <button type="submit" style="height: 42px; padding: 0 20px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;">Apply override</button>
+        </div>
     </div>
 </form>
 <?php elseif ($classId !== ''): ?>
@@ -162,7 +209,7 @@ am_nav('override');
     </thead>
     <tbody>
     <?php if (!$log): ?>
-        <tr><td colspan="6">No overrides yet.</td></tr>
+        <tr><td colspan="6" class="empty-table">No overrides yet.</td></tr>
     <?php endif; ?>
     <?php foreach ($log as $l): ?>
         <tr>

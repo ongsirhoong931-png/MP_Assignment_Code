@@ -10,28 +10,18 @@ foreach (LV_STATUSES as $status) {
 
 $tiles = [];
 
-if (!am_is_admin()) {
-    $tiles[] = ['apply_leave.php', 'lv.tile.apply', 'lv.tile.apply_text'];
-}
+if (am_is_admin()) {
+    $tiles[] = ['view_leave.php', 'View & Manage Leave', 'Browse, filter, update, or cancel leave applications.'];
+    $tiles[] = ['approved_absence.php', 'Pre-Approved Absences & Attendance', 'Record advance absences and update approved leave days as Excused.'];
+    $tiles[] = ['leave_status.php', 'Check Status', 'Look up an application by its ID.'];
+} else {
+    $tiles[] = ['apply_leave.php', 'Submit Leave', 'Apply for leave with a reason and dates.'];
+    
+    if (am_is_staff()) {
+        $tiles[] = ['approved_absence.php', 'Pre-Approved Absences & Attendance', 'Record advance absences and update approved leave days as Excused.'];
+    }
 
-$tiles[] = ['view_leave.php', 'lv.tile.view', 'lv.tile.view_text'];
-
-if (!am_is_admin()) {
-    $tiles[] = ['view_leave.php', 'lv.tile.edit', 'lv.tile.edit_text'];
-    $tiles[] = ['view_leave.php', 'lv.tile.cancel', 'lv.tile.cancel_text'];
-    $tiles[] = ['upload_mc.php', 'lv.tile.mc', 'lv.tile.mc_text'];
-}
-
-if (lv_is_reviewer()) {
-    $tiles[] = ['approve_leave.php', 'lv.tile.approve', 'lv.tile.approve_text'];
-    $tiles[] = ['approve_leave.php', 'lv.tile.reject', 'lv.tile.reject_text'];
-}
-
-$tiles[] = ['leave_status.php', 'lv.tile.status', 'lv.tile.status_text'];
-
-if (lv_is_reviewer()) {
-    $tiles[] = ['approved_absence.php', 'lv.tile.absence', 'lv.tile.absence_text'];
-    $tiles[] = ['approved_absence.php', 'lv.tile.sync', 'lv.tile.sync_text'];
+    $tiles[] = ['leave_status.php', 'Check Status', 'Look up an application by its ID.'];
 }
 
 $pageTitle = t('lv.title');
@@ -39,21 +29,32 @@ require __DIR__ . '/../includes/header.php';
 lv_nav('index');
 ?>
 
-<h1><?= h(t('lv.title')) ?></h1>
+<div style="max-width: 900px; margin: 0 auto;">
+    <div style="margin-bottom: 24px;">
+        <h1 style="margin: 0;"><?= h(t('lv.title')) ?></h1>
+    </div>
 
-<div class="am-summary">
-    <?php foreach ($counts as $status => $n): ?>
-        <div><b><?= (int) $n ?></b><?= h(lv_status_label($status)) ?></div>
-    <?php endforeach; ?>
-</div>
+    <!-- Clean Status Summary Row -->
+    <div class="am-summary" style="margin-bottom: 28px;">
+        <?php foreach ($counts as $status => $n): ?>
+            <div><b><?= (int) $n ?></b><?= h(lv_status_label($status)) ?></div>
+        <?php endforeach; ?>
+    </div>
 
-<div class="am-grid">
-    <?php foreach ($tiles as $i => [$file, $title, $text]): ?>
-        <a class="am-tile" href="<?= h(url('leave/' . $file)) ?>">
-            <strong><?= ($i + 1) ?>. <?= h(t($title)) ?></strong>
-            <span><?= h(t($text)) ?></span>
-        </a>
-    <?php endforeach; ?>
+    <!-- Clean Vertical Workflow List -->
+    <div style="display: flex; flex-direction: column; gap: 14px;">
+        <?php foreach ($tiles as [$file, $title, $text]): ?>
+            <div class="panel" style="padding: 18px 22px; display: flex; justify-content: space-between; align-items: center; gap: 16px;">
+                <div>
+                    <h3 style="margin: 0 0 4px 0; font-size: 16px;"><?= h($title) ?></h3>
+                    <p style="margin: 0; font-size: 13px; color: var(--muted, #aaa);"><?= h($text) ?></p>
+                </div>
+                <a href="<?= h(url('leave/' . $file)) ?>" class="button button-outline" style="white-space: nowrap; height: 38px; display: inline-flex; align-items: center; text-decoration: none; padding: 0 16px;">
+                    Open
+                </a>
+            </div>
+        <?php endforeach; ?>
+    </div>
 </div>
 
 <?php require __DIR__ . '/../includes/footer.php'; ?>

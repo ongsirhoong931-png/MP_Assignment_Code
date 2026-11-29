@@ -1,3 +1,4 @@
+
 <?php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/role_check.php';
@@ -12,7 +13,8 @@ if ($id === '') {
 }
 
 $stmt = $pdo->prepare("
-    SELECT * FROM students WHERE student_id = ?
+    SELECT * FROM students
+    WHERE student_id = ?
 ");
 $stmt->execute([$id]);
 $student = $stmt->fetch();
@@ -42,9 +44,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Enter a valid student name.';
     }
 
-    if ($email !== '' &&
+    if (
+        $email !== '' &&
         (!filter_var($email, FILTER_VALIDATE_EMAIL) ||
-         strlen($email) > 180)) {
+        strlen($email) > 180)
+    ) {
         $errors[] = 'Enter a valid email address.';
     }
 
@@ -101,6 +105,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pdo->commit();
 
             notice('Student updated successfully.');
+
             go('student_management/view_student.php?id=' .
                 urlencode($id));
 
@@ -123,77 +128,93 @@ $pageTitle = 'Edit Student';
 require __DIR__ . '/../includes/header.php';
 ?>
 
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
-    <div>
-        <h1 style="margin: 0;">Edit Student</h1>
-        <p style="margin: 4px 0 0 0;">Update student profile and academic class assignment.</p>
-    </div>
-    <a href="<?= h(url('student_management/view_student.php?id=' . urlencode($id))) ?>" class="button button-outline">
-        Back to Student
-    </a>
-</div>
+<div class="edit-page-container">
 
-<div style="max-width: 600px; margin: 0 auto;">
+    <div class="edit-page-heading">
+        <h1>Edit Student</h1>
+        <p class="section-desc">
+            Update student profile and academic class assignment.
+        </p>
+    </div>
+
     <?php foreach ($errors as $error): ?>
-        <p class="error" style="text-align: center; background: rgba(255,107,107,0.1); padding: 12px; border-radius: 8px; margin-bottom: 16px; color: #ff6b6b;"><?= h($error) ?></p>
+        <p class="error">
+            <?= h($error) ?>
+        </p>
     <?php endforeach; ?>
 
-    <section class="panel" style="padding: 28px;">
-    <form method="post">
+    <section class="panel">
+        <form method="post">
 
-        <input type="hidden" name="csrf"
-               value="<?= h(csrf()) ?>">
+            <input type="hidden"
+                   name="csrf"
+                   value="<?= h(csrf()) ?>">
 
-        <input type="hidden" name="student_id"
-               value="<?= h($id) ?>">
+            <input type="hidden"
+                   name="student_id"
+                   value="<?= h($id) ?>">
 
-        <label>Student ID
-            <input type="text"
-                   value="<?= h($id) ?>" disabled>
-        </label>
+            <label>Student ID
+                <input type="text"
+                       value="<?= h($id) ?>"
+                       disabled>
+            </label>
 
-        <label>Student Name
-            <input type="text" name="student_name"
-                   maxlength="120"
-                   value="<?= h($student['student_name']) ?>"
-                   required>
-        </label>
+            <label>Student Name
+                <input type="text"
+                       name="student_name"
+                       maxlength="120"
+                       value="<?= h($student['student_name']) ?>"
+                       required>
+            </label>
 
-        <label>Email
-            <input type="email" name="student_email"
-                   maxlength="180"
-                   value="<?= h($student['student_email']) ?>">
-        </label>
+            <label>Email
+                <input type="email"
+                       name="student_email"
+                       maxlength="180"
+                       value="<?= h($student['student_email']) ?>">
+            </label>
 
-        <label>Phone Number
-            <input type="text" name="student_phone_number"
-                   maxlength="30"
-                   value="<?= h($student['student_phone_number']) ?>">
-        </label>
+            <label>Phone Number
+                <input type="text"
+                       name="student_phone_number"
+                       maxlength="30"
+                       value="<?= h($student['student_phone_number']) ?>">
+            </label>
 
-        <label>Primary Class
-            <select name="student_class">
-                <option value="">Not Assigned</option>
+            <label>Primary Class
+                <select name="student_class">
+                    <option value="">Not Assigned</option>
 
-                <?php foreach ($classes as $class): ?>
-                    <option value="<?= h($class['class_id']) ?>"
-                        <?= $student['student_class'] ===
-                            $class['class_id'] ? 'selected' : '' ?>>
-                        <?= h($class['grade_level'] . ' - ' . $class['section']) ?>
-                    </option>
-                <?php endforeach; ?>
-            </select>
-        </label>
+                    <?php foreach ($classes as $class): ?>
+                        <option
+                            value="<?= h($class['class_id']) ?>"
+                            <?= $student['student_class'] === $class['class_id']
+                                ? 'selected'
+                                : '' ?>>
+                            <?= h($class['grade_level'] . ' - ' . $class['section']) ?>
+                        </option>
+                    <?php endforeach; ?>
 
-        <div style="display: flex; gap: 12px; margin-top: 24px;">
-            <button type="submit" style="flex: 1;">Update Student</button>
-            <a href="<?= h(url(
-                'student_management/view_student.php?id=' .
-                urlencode($id)
-            )) ?>" class="button button-outline" style="flex: 1; text-align: center; display: inline-flex; align-items: center; justify-content: center;">Cancel</a>
-        </div>
-    </form>
+                </select>
+            </label>
+
+            <div class="form-actions">
+                <button type="submit">
+                    Update Student
+                </button>
+
+                <a href="<?= h(url(
+                    'student_management/view_student.php?id=' .
+                    urlencode($id)
+                )) ?>" class="button button-outline">
+                    Cancel
+                </a>
+            </div>
+
+        </form>
     </section>
+
 </div>
 
 <?php require __DIR__ . '/../includes/footer.php'; ?>

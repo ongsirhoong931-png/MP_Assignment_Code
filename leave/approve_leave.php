@@ -68,12 +68,16 @@ lv_nav('approve');
 
 <p class="am-note"><?= h(am_is_admin() ? t('lv.approve.note_admin') : t('lv.approve.note_staff')) ?></p>
 
-<form method="get" class="am-filters">
-    <label><?= h(t('lv.f.search')) ?>
+<form method="get" class="am-filters" style="display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 24px;">
+    <div>
+        <label style="display: block; margin-bottom: 4px; font-size: 14px;"><?= h(t('lv.f.search')) ?></label>
         <input type="text" name="q" value="<?= h($filters['q']) ?>"
-               placeholder="<?= h(t('lv.f.search_hint')) ?>">
-    </label>
-    <button type="submit"><?= h(t('lv.btn.filter')) ?></button>
+               placeholder="<?= h(t('lv.f.search_hint')) ?>" style="height: 42px; box-sizing: border-box; margin-top: 0;">
+    </div>
+    <div style="display: flex; gap: 8px;">
+        <button type="submit" style="height: 42px; padding: 0 20px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;"><?= h(t('lv.btn.filter')) ?></button>
+        <a href="approve_leave.php" class="button button-outline" style="height: 42px; padding: 0 20px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; text-decoration: none;">Clear</a>
+    </div>
 </form>
 
 <div class="table-wrap">
@@ -91,7 +95,7 @@ lv_nav('approve');
     </thead>
     <tbody>
     <?php if (!$rows): ?>
-        <tr><td colspan="7"><?= h(t('lv.approve.empty')) ?></td></tr>
+        <tr><td colspan="7" class="empty-table"><?= h(t('lv.approve.empty')) ?></td></tr>
     <?php endif; ?>
     <?php foreach ($rows as $l): ?>
         <tr>
@@ -110,13 +114,15 @@ lv_nav('approve');
                 <?php else: ?>-<?php endif; ?>
             </td>
             <td class="lv-actions">
-                <form method="post">
-                    <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-                    <input type="hidden" name="leave_id" value="<?= h($l['leave_id']) ?>">
-                    <button type="submit"><?= h(t('lv.btn.approve')) ?></button>
-                </form>
-                <a href="<?= h(url('leave/reject_leave.php?id=' . urlencode($l['leave_id']))) ?>"><?= h(t('lv.btn.reject')) ?></a>
-                <a href="<?= h(url('leave/leave_status.php?id=' . urlencode($l['leave_id']))) ?>"><?= h(t('lv.btn.details')) ?></a>
+                <div style="display: inline-flex; gap: 8px; align-items: center;">
+                    <form method="post" style="display:inline;">
+                        <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+                        <input type="hidden" name="leave_id" value="<?= h($l['leave_id']) ?>">
+                        <button type="submit" style="padding: 4px 12px; font-size: 12px; height: 30px;"><?= h(t('lv.btn.approve')) ?></button>
+                    </form>
+                    <a href="<?= h(url('leave/reject_leave.php?id=' . urlencode($l['leave_id']))) ?>" class="button button-outline" style="padding: 4px 12px; font-size: 12px; height: 30px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none;"><?= h(t('lv.btn.reject')) ?></a>
+                    <a href="<?= h(url('leave/leave_status.php?id=' . urlencode($l['leave_id']))) ?>" style="font-size: 13px; text-decoration: none;"><?= h(t('lv.btn.details')) ?></a>
+                </div>
             </td>
         </tr>
     <?php endforeach; ?>
