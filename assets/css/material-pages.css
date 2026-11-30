@@ -832,6 +832,366 @@
 }
 
 /* =========================================
+   LIGHT MODE OVERRIDES
+========================================= */
+
+body.light .materials-heading h1,
+body.light-mode .materials-heading h1,
+[data-theme="light"] .materials-heading h1,
+.theme-light .materials-heading h1,
+body.light .materials-toolbar h2,
+body.light-mode .materials-toolbar h2,
+[data-theme="light"] .materials-toolbar h2,
+.theme-light .materials-toolbar h2,
+body.light .material-card-content h3,
+body.light-mode .material-card-content h3,
+[data-theme="light"] .material-card-content h3,
+.theme-light .material-card-content h3,
+body.light .materials-empty h2,
+body.light-mode .materials-empty h2,
+[data-theme="light"] .materials-empty h2,
+.theme-light .materials-empty h2,
+body.light .material-form-card h2,
+body.light-mode .material-form-card h2,
+[data-theme="light"] .material-form-card h2,
+.theme-light .material-form-card h2,
+body.light .material-form .form-group label,
+body.light-mode .material-form .form-group label,
+[data-theme="light"] .material-form .form-group label,
+.theme-light .material-form .form-group label,
+body.light .material-form .publish-option label,
+body.light-mode .material-form .publish-option label,
+[data-theme="light"] .material-form .publish-option label,
+.theme-light .material-form .publish-option label,
+body.light .material-detail-header h1,
+body.light-mode .material-detail-header h1,
+[data-theme="light"] .material-detail-header h1,
+.theme-light .material-detail-header h1,
+body.light .material-view-page h1,
+body.light-mode .material-view-page h1,
+[data-theme="light"] .material-view-page h1,
+.theme-light .material-view-page h1,
+body.light .material-section-title,
+body.light-mode .material-section-title,
+[data-theme="light"] .material-section-title,
+.theme-light .material-section-title,
+body.light .material-meta-value,
+body.light-mode .material-meta-value,
+[data-theme="light"] .material-meta-value,
+.theme-light .material-meta-value {
+    color: #1e1b2e !important;
+    opacity: 1 !important;
+}
+
+body.light .materials-heading p,
+body.light-mode .materials-heading p,
+[data-theme="light"] .materials-heading p,
+.theme-light .materials-heading p,
+body.light .materials-toolbar p,
+body.light-mode .materials-toolbar p,
+[data-theme="light"] .materials-toolbar p,
+.theme-light .materials-toolbar p,
+body.light .material-description,
+body.light-mode .material-description,
+[data-theme="light"] .material-description,
+.theme-light .material-description,
+body.light .material-type,
+body.light-mode .material-type,
+[data-theme="light"] .material-type,
+.theme-light .material-type,
+body.light .material-date,
+body.light-mode .material-date,
+[data-theme="light"] .material-date,
+.theme-light .material-date,
+body.light .materials-empty p,
+body.light-mode .materials-empty p,
+[data-theme="light"] .materials-empty p,
+.theme-light .materials-empty p,
+body.light .material-form-card .form-subtitle,
+body.light-mode .material-form-card .form-subtitle,
+[data-theme="light"] .material-form-card .form-subtitle,
+.theme-light .material-form-card .form-subtitle,
+body.light .material-form .form-group small,
+body.light-mode .material-form .form-group small,
+[data-theme="light"] .material-form .form-group small,
+.theme-light .material-form .form-group small,
+body.light .material-meta-label,
+body.light-mode .material-meta-label,
+[data-theme="light"] .material-meta-label,
+.theme-light .material-meta-label {
+    color: #475569 !important;
+    opacity: 1 !important;
+}
+
+body.light .material-card,
+body.light-mode .material-card,
+[data-theme="light"] .material-card,
+.theme-light .material-card,
+body.light .materials-empty,
+body.light-mode .materials-empty,
+[data-theme="light"] .materials-empty,
+.theme-light .materials-empty,
+body.light .material-form-card,
+body.light-mode .material-form-card,
+[data-theme="light"] .material-form-card,
+.theme-light .material-form-card,
+body.light .material-detail-card,
+body.light-mode .material-detail-card,
+[data-theme="light"] .material-detail-card,
+.theme-light .material-detail-card,
+body.light .material-section-card,
+body.light-mode .material-section-card,
+[data-theme="light"] .material-section-card,
+.theme-light .material-section-card,
+body.light .material-information,
+body.light-mode .material-information,
+[data-theme="light"] .material-information,
+.theme-light .material-information,
+body.light .material-content,
+body.light-mode .material-content,
+[data-theme="light"] .material-content,
+.theme-light .material-content {
+    background: #ffffff;
+    border-color: #ddd6fe;
+    color: #1e293b;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+}
+
+body.light .material-card-bottom,
+body.light-mode .material-card-bottom,
+[data-theme="light"] .material-card-bottom,
+.theme-light .material-card-bottom,
+body.light .material-detail-header,
+body.light-mode .material-detail-header,
+[data-theme="light"] .material-detail-header,
+.theme-light .material-detail-header,
+body.light .material-rich-body,
+body.light-mode .material-rich-body,
+[data-theme="light"] .material-rich-body,
+.theme-light .material-rich-body {
+    border-color: rgba(124, 92, 250, 0.14);
+}
+
+body.light .material-desc-text,
+body.light-mode .material-desc-text,
+[data-theme="light"] .material-desc-text,
+.theme-light .material-desc-text,
+body.light .material-rich-body,
+body.light-mode .material-rich-body,
+[data-theme="light"] .material-rich-body,
+.theme-light .material-rich-body {
+    color: #334155;
+}
+
+body.light .material-subject,
+body.light-mode .material-subject,
+[data-theme="light"] .material-subject,
+.theme-light .material-subject,
+body.light .material-badge,
+body.light-mode .material-badge,
+[data-theme="light"] .material-badge,
+.theme-light .material-badge,
+body.light .att-type-pill,
+body.light-mode .att-type-pill,
+[data-theme="light"] .att-type-pill,
+.theme-light .att-type-pill {
+    background: #ede9fe;
+    border-color: #c4b5fd;
+    color: #4c1d95;
+}
+
+body.light .badge-published,
+body.light-mode .badge-published,
+[data-theme="light"] .badge-published,
+.theme-light .badge-published {
+    background: rgba(22, 163, 74, 0.12);
+    border-color: rgba(22, 163, 74, 0.3);
+    color: #15803d;
+}
+
+body.light .badge-draft,
+body.light-mode .badge-draft,
+[data-theme="light"] .badge-draft,
+.theme-light .badge-draft {
+    background: rgba(217, 119, 6, 0.12);
+    border-color: rgba(217, 119, 6, 0.3);
+    color: #b45309;
+}
+
+body.light .material-meta-item,
+body.light-mode .material-meta-item,
+[data-theme="light"] .material-meta-item,
+.theme-light .material-meta-item,
+body.light .material-upload-bar,
+body.light-mode .material-upload-bar,
+[data-theme="light"] .material-upload-bar,
+.theme-light .material-upload-bar {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #1e293b;
+}
+
+body.light .material-form input[type="text"],
+body.light-mode .material-form input[type="text"],
+[data-theme="light"] .material-form input[type="text"],
+.theme-light .material-form input[type="text"],
+body.light .material-form input[type="date"],
+body.light-mode .material-form input[type="date"],
+[data-theme="light"] .material-form input[type="date"],
+.theme-light .material-form input[type="date"],
+body.light .material-form input[type="file"],
+body.light-mode .material-form input[type="file"],
+[data-theme="light"] .material-form input[type="file"],
+.theme-light .material-form input[type="file"],
+body.light .material-form select,
+body.light-mode .material-form select,
+[data-theme="light"] .material-form select,
+.theme-light .material-form select,
+body.light .material-form textarea,
+body.light-mode .material-form textarea,
+[data-theme="light"] .material-form textarea,
+.theme-light .material-form textarea,
+body.light .material-upload-bar input[type="file"],
+body.light-mode .material-upload-bar input[type="file"],
+[data-theme="light"] .material-upload-bar input[type="file"],
+.theme-light .material-upload-bar input[type="file"] {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #0f172a;
+}
+
+body.light .mat-btn-outline,
+body.light-mode .mat-btn-outline,
+[data-theme="light"] .mat-btn-outline,
+.theme-light .mat-btn-outline,
+body.light .material-icon-btn,
+body.light-mode .material-icon-btn,
+[data-theme="light"] .material-icon-btn,
+.theme-light .material-icon-btn,
+body.light .material-form .form-actions .button.button-outline,
+body.light-mode .material-form .form-actions .button.button-outline,
+[data-theme="light"] .material-form .form-actions .button.button-outline,
+.theme-light .material-form .form-actions .button.button-outline {
+    background: #ffffff;
+    color: #4c1d95;
+    border-color: #c4b5fd;
+}
+
+body.light .material-back-link,
+body.light-mode .material-back-link,
+[data-theme="light"] .material-back-link,
+.theme-light .material-back-link,
+body.light .material-back-link:hover,
+body.light-mode .material-back-link:hover,
+[data-theme="light"] .material-back-link:hover,
+.theme-light .material-back-link:hover {
+    color: #5b21b6;
+}
+
+body.light .material-table-wrap,
+body.light-mode .material-table-wrap,
+[data-theme="light"] .material-table-wrap,
+.theme-light .material-table-wrap,
+body.light .material-table,
+body.light-mode .material-table,
+[data-theme="light"] .material-table,
+.theme-light .material-table {
+    background: #ffffff;
+    border-color: #cbd5e1;
+}
+
+body.light .material-table th,
+body.light-mode .material-table th,
+[data-theme="light"] .material-table th,
+.theme-light .material-table th,
+body.light .material-preview-header,
+body.light-mode .material-preview-header,
+[data-theme="light"] .material-preview-header,
+.theme-light .material-preview-header {
+    background: #f1f5f9;
+    color: #1e1b2e;
+    border-bottom-color: #cbd5e1;
+}
+
+body.light .material-table td,
+body.light-mode .material-table td,
+[data-theme="light"] .material-table td,
+.theme-light .material-table td,
+body.light .material-preview-title,
+body.light-mode .material-preview-title,
+[data-theme="light"] .material-preview-title,
+.theme-light .material-preview-title {
+    color: #1e293b;
+    border-bottom-color: #e2e8f0;
+}
+
+body.light .material-preview-box,
+body.light-mode .material-preview-box,
+[data-theme="light"] .material-preview-box,
+.theme-light .material-preview-box {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+}
+
+body.light .material-preview-frame,
+body.light-mode .material-preview-frame,
+[data-theme="light"] .material-preview-frame,
+.theme-light .material-preview-frame {
+    background: #ffffff;
+}
+
+/* Plain unhighlighted status text + dot in light mode */
+body.light .material-card-bottom .material-status,
+body.light .material-card-bottom .material-status *,
+body.light-mode .material-card-bottom .material-status,
+body.light-mode .material-card-bottom .material-status *,
+[data-theme="light"] .material-card-bottom .material-status,
+[data-theme="light"] .material-card-bottom .material-status *,
+.theme-light .material-card-bottom .material-status,
+.theme-light .material-card-bottom .material-status * {
+    background: none !important;
+    background-color: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+}
+
+body.light .material-card-bottom .material-status.published,
+body.light-mode .material-card-bottom .material-status.published,
+[data-theme="light"] .material-card-bottom .material-status.published,
+.theme-light .material-card-bottom .material-status.published {
+    color: #15803d !important;
+}
+
+body.light .material-card-bottom .material-status.published .status-dot,
+body.light-mode .material-card-bottom .material-status.published .status-dot,
+[data-theme="light"] .material-card-bottom .material-status.published .status-dot,
+.theme-light .material-card-bottom .material-status.published .status-dot {
+    width: 8px !important;
+    height: 8px !important;
+    border-radius: 50% !important;
+    background-color: #16a34a !important;
+}
+
+body.light .material-card-bottom .material-status.draft,
+body.light-mode .material-card-bottom .material-status.draft,
+[data-theme="light"] .material-card-bottom .material-status.draft,
+.theme-light .material-card-bottom .material-status.draft {
+    color: #b45309 !important;
+}
+
+body.light .material-card-bottom .material-status.draft .status-dot,
+body.light-mode .material-card-bottom .material-status.draft .status-dot,
+[data-theme="light"] .material-card-bottom .material-status.draft .status-dot,
+.theme-light .material-card-bottom .material-status.draft .status-dot {
+    width: 8px !important;
+    height: 8px !important;
+    border-radius: 50% !important;
+    background-color: #d97706 !important;
+}
+
+/* =========================================
    RESPONSIVE
 ========================================= */
 

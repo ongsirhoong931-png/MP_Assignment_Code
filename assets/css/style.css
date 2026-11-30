@@ -316,7 +316,10 @@ p {
     border-radius: 6px;
 }
 
-body.light-mode .floating-nav::-webkit-scrollbar-thumb {
+body.light-mode .floating-nav::-webkit-scrollbar-thumb,
+body.light .floating-nav::-webkit-scrollbar-thumb,
+[data-theme="light"] .floating-nav::-webkit-scrollbar-thumb,
+.theme-light .floating-nav::-webkit-scrollbar-thumb {
     background-color: #CBD5E0;
 }
 
@@ -454,6 +457,7 @@ body.light-mode .floating-nav::-webkit-scrollbar-thumb {
     text-align: center;
     padding: 36px 28px;
     background: var(--surface);
+    color: var(--text);
     border: 1px solid var(--line);
     border-radius: 20px;
     box-shadow: 0 16px 40px rgba(0, 0, 0, 0.3);
@@ -964,12 +968,18 @@ tr:hover td {
     transform: translateY(-2px);
 }
 
-body.light-mode .header-box-item {
+body.light-mode .header-box-item,
+body.light .header-box-item,
+[data-theme="light"] .header-box-item,
+.theme-light .header-box-item {
     border-color: #CBD5E0;
     background: #FFFFFF;
 }
 
-body.light-mode .header-box-item.header-btn-box-link:hover {
+body.light-mode .header-box-item.header-btn-box-link:hover,
+body.light .header-box-item.header-btn-box-link:hover,
+[data-theme="light"] .header-box-item.header-btn-box-link:hover,
+.theme-light .header-box-item.header-btn-box-link:hover {
     background: #F7FAFC;
     border-color: #A0AEC0;
 }
@@ -988,11 +998,17 @@ body.light-mode .header-box-item.header-btn-box-link:hover {
     border-color: #FF6B6B !important;
 }
 
-body.light-mode .header-logout-btn {
+body.light-mode .header-logout-btn,
+body.light .header-logout-btn,
+[data-theme="light"] .header-logout-btn,
+.theme-light .header-logout-btn {
     color: #E53E3E !important;
 }
 
-body.light-mode .header-logout-btn:hover {
+body.light-mode .header-logout-btn:hover,
+body.light .header-logout-btn:hover,
+[data-theme="light"] .header-logout-btn:hover,
+.theme-light .header-logout-btn:hover {
     color: #C53030 !important;
     background: rgba(229, 62, 62, 0.08) !important;
     border-color: #E53E3E !important;
@@ -1051,7 +1067,11 @@ input:checked + .slider:before {
 /* =========================================
    LIGHT MODE THEME OVERRIDES (HIGH CONTRAST)
    ========================================= */
-body.light-mode {
+body.light-mode,
+body.light,
+[data-theme="light"],
+.theme-light {
+    color-scheme: light;
     --bg: #F8F9FA;
     --surface: #FFFFFF;
     --surface2: #EDF2F7;
@@ -1064,34 +1084,77 @@ body.light-mode {
     --muted: #4A5568;
 }
 
-body.light-mode .site-header {
+body.light-mode .site-header,
+body.light .site-header,
+[data-theme="light"] .site-header,
+.theme-light .site-header {
     background: #FFFFFF !important;
 }
 
-body.light-mode .floating-nav {
+body.light-mode .floating-nav,
+body.light .floating-nav,
+[data-theme="light"] .floating-nav,
+.theme-light .floating-nav {
     background: #FFFFFF !important;
     box-shadow: 0 14px 40px rgba(0,0,0,0.06);
 }
 
 body.light-mode .hero-preview,
 body.light-mode .feature-card,
-body.light-mode table {
+body.light-mode table,
+body.light-mode .profile-card-portrait,
+body.light .hero-preview,
+body.light .feature-card,
+body.light table,
+body.light .profile-card-portrait,
+[data-theme="light"] .hero-preview,
+[data-theme="light"] .feature-card,
+[data-theme="light"] table,
+[data-theme="light"] .profile-card-portrait,
+.theme-light .hero-preview,
+.theme-light .feature-card,
+.theme-light table,
+.theme-light .profile-card-portrait {
     background: #FFFFFF !important;
+    color: var(--text);
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06);
 }
 
-body.light-mode .preview-item {
+body.light-mode .profile-upload-btn-badge,
+body.light .profile-upload-btn-badge,
+[data-theme="light"] .profile-upload-btn-badge,
+.theme-light .profile-upload-btn-badge {
+    border-color: #FFFFFF;
+}
+
+body.light-mode .preview-item,
+body.light .preview-item,
+[data-theme="light"] .preview-item,
+.theme-light .preview-item {
     background: #F7FAFC !important;
     border-color: #E2E8F0 !important;
     color: #1A202C !important;
 }
 
-body.light-mode tr:hover td {
+body.light-mode tr:hover td,
+body.light tr:hover td,
+[data-theme="light"] tr:hover td,
+.theme-light tr:hover td {
     background: #EDF2F7 !important;
 }
 
 body.light-mode input,
 body.light-mode select,
-body.light-mode textarea {
+body.light-mode textarea,
+body.light input,
+body.light select,
+body.light textarea,
+[data-theme="light"] input,
+[data-theme="light"] select,
+[data-theme="light"] textarea,
+.theme-light input,
+.theme-light select,
+.theme-light textarea {
     background: #FFFFFF !important;
     color: #1A202C !important;
     border-color: #CBD5E0 !important;
@@ -1547,6 +1610,73 @@ body.light-mode textarea {
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
+}
+
+/* =========================================================
+   FORCE LIGHT MODE ON PORTRAIT PROFILE CARD
+   ========================================================= */
+body.light-mode .profile-card-portrait,
+body.light .profile-card-portrait,
+[data-theme="light"] .profile-card-portrait,
+.theme-light .profile-card-portrait,
+html.light .profile-card-portrait,
+html.light-mode .profile-card-portrait,
+[data-theme="light"] .profile-card-portrait * {
+    --surface: #ffffff;
+    --surface2: #f1f5f9;
+    --line: #cbd5e1;
+    --text: #0f172a;
+    --muted: #475569;
+}
+
+body.light-mode .profile-card-portrait,
+body.light .profile-card-portrait,
+[data-theme="light"] .profile-card-portrait,
+.theme-light .profile-card-portrait,
+html.light .profile-card-portrait,
+html.light-mode .profile-card-portrait {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.07) !important;
+}
+
+body.light-mode .profile-card-portrait h1,
+body.light-mode .profile-card-portrait h2,
+body.light-mode .profile-card-portrait h3,
+body.light .profile-card-portrait h1,
+body.light .profile-card-portrait h2,
+body.light .profile-card-portrait h3,
+[data-theme="light"] .profile-card-portrait h1,
+[data-theme="light"] .profile-card-portrait h2,
+[data-theme="light"] .profile-card-portrait h3,
+.theme-light .profile-card-portrait h1,
+.theme-light .profile-card-portrait h2,
+.theme-light .profile-card-portrait h3 {
+    color: #0f172a !important;
+}
+
+body.light-mode .profile-card-portrait .profile-details-list li,
+body.light .profile-card-portrait .profile-details-list li,
+[data-theme="light"] .profile-card-portrait .profile-details-list li,
+.theme-light .profile-card-portrait .profile-details-list li {
+    border-bottom-color: #e2e8f0 !important;
+    color: #1e293b !important;
+}
+
+body.light-mode .profile-card-portrait .profile-details-list li strong,
+body.light .profile-card-portrait .profile-details-list li strong,
+[data-theme="light"] .profile-card-portrait .profile-details-list li strong,
+.theme-light .profile-card-portrait .profile-details-list li strong {
+    color: #475569 !important;
+}
+
+body.light-mode .profile-card-portrait .profile-upload-btn-badge,
+body.light .profile-card-portrait .profile-upload-btn-badge,
+[data-theme="light"] .profile-card-portrait .profile-upload-btn-badge,
+.theme-light .profile-card-portrait .profile-upload-btn-badge {
+    border-color: #ffffff !important;
 }
 
 /* =========================================

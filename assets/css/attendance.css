@@ -1,4 +1,3 @@
-
 /* =========================================
    EDUVEX ACADEMY ATTENDANCE SYSTEM
    ========================================= */
@@ -51,7 +50,7 @@
     border-radius: 16px;
     padding: 26px;
     margin-bottom: 20px;
-    box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
 }
 
 .att-card-top {
@@ -245,6 +244,180 @@
 
 .att-table td {
     color: #D5D0E2;
+}
+
+/* =========================================
+   LIGHT MODE OVERRIDES
+   ========================================= */
+body.light .att-page,
+body.light-mode .att-page,
+[data-theme="light"] .att-page,
+.theme-light .att-page {
+    color: #1E1B2E;
+}
+
+body.light .att-page h1,
+body.light-mode .att-page h1,
+[data-theme="light"] .att-page h1,
+.theme-light .att-page h1,
+body.light .att-page h2,
+body.light-mode .att-page h2,
+[data-theme="light"] .att-page h2,
+.theme-light .att-page h2,
+body.light .att-page label,
+body.light-mode .att-page label,
+[data-theme="light"] .att-page label,
+.theme-light .att-page label {
+    color: #1E1B2E;
+}
+
+body.light .att-page p,
+body.light-mode .att-page p,
+[data-theme="light"] .att-page p,
+.theme-light .att-page p,
+body.light .att-small,
+body.light-mode .att-small,
+[data-theme="light"] .att-small,
+.theme-light .att-small {
+    color: #475569;
+}
+
+body.light .att-kicker,
+body.light-mode .att-kicker,
+[data-theme="light"] .att-kicker,
+.theme-light .att-kicker {
+    color: #5B21B6 !important;
+}
+
+body.light .att-card,
+body.light-mode .att-card,
+[data-theme="light"] .att-card,
+.theme-light .att-card {
+    background: #FFFFFF;
+    border-color: #DDD6FE;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+}
+
+body.light .att-code-box,
+body.light-mode .att-code-box,
+[data-theme="light"] .att-code-box,
+.theme-light .att-code-box {
+    background: #F5F3FF;
+    border-color: #C4B5FD;
+}
+
+body.light .att-code-box span,
+body.light-mode .att-code-box span,
+[data-theme="light"] .att-code-box span,
+.theme-light .att-code-box span {
+    color: #475569;
+}
+
+body.light .att-code-box strong,
+body.light-mode .att-code-box strong,
+[data-theme="light"] .att-code-box strong,
+.theme-light .att-code-box strong {
+    color: #4C1D95;
+}
+
+body.light .att-status,
+body.light-mode .att-status,
+[data-theme="light"] .att-status,
+.theme-light .att-status {
+    background: #EDE9FE;
+    color: #4C1D95;
+}
+
+body.light .att-status.open,
+body.light-mode .att-status.open,
+[data-theme="light"] .att-status.open,
+.theme-light .att-status.open {
+    background: #DCFCE7;
+    color: #166534;
+}
+
+body.light .att-status.closed,
+body.light-mode .att-status.closed,
+[data-theme="light"] .att-status.closed,
+.theme-light .att-status.closed {
+    background: #FFE4E6;
+    color: #9F1239;
+}
+
+body.light .att-status.draft,
+body.light-mode .att-status.draft,
+[data-theme="light"] .att-status.draft,
+.theme-light .att-status.draft {
+    background: #EDE9FE;
+    color: #5B21B6;
+}
+
+body.light .att-page input,
+body.light-mode .att-page input,
+[data-theme="light"] .att-page input,
+.theme-light .att-page input,
+body.light .att-page select,
+body.light-mode .att-page select,
+[data-theme="light"] .att-page select,
+.theme-light .att-page select {
+    background: #F8FAFC;
+    border-color: #CBD5E1;
+    color: #0F172A;
+}
+
+body.light .att-page button:disabled,
+body.light-mode .att-page button:disabled,
+[data-theme="light"] .att-page button:disabled,
+.theme-light .att-page button:disabled {
+    background: #E2E8F0;
+    color: #64748B;
+}
+
+body.light .att-link,
+body.light-mode .att-link,
+[data-theme="light"] .att-link,
+.theme-light .att-link {
+    color: #5B21B6;
+}
+
+body.light .att-link:hover,
+body.light-mode .att-link:hover,
+[data-theme="light"] .att-link:hover,
+.theme-light .att-link:hover {
+    color: #4C1D95;
+}
+
+body.light .att-success,
+body.light-mode .att-success,
+[data-theme="light"] .att-success,
+.theme-light .att-success {
+    background: #DCFCE7;
+    color: #166534;
+}
+
+body.light .att-error,
+body.light-mode .att-error,
+[data-theme="light"] .att-error,
+.theme-light .att-error {
+    background: #FFE4E6;
+    color: #9F1239;
+}
+
+body.light .att-table th,
+body.light-mode .att-table th,
+[data-theme="light"] .att-table th,
+.theme-light .att-table th {
+    background: #F1F5F9;
+    color: #1E1B2E;
+    border-bottom-color: #CBD5E1;
+}
+
+body.light .att-table td,
+body.light-mode .att-table td,
+[data-theme="light"] .att-table td,
+.theme-light .att-table td {
+    color: #334155;
+    border-bottom-color: #E2E8F0;
 }
 
 @media (max-width: 800px) {

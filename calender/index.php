@@ -38,12 +38,16 @@ main.app-content .cal-page {
     color: var(--cal-text);
 }
 
-body.light-theme main.app-content .cal-page {
+body.light-theme main.app-content .cal-page,
+body.light main.app-content .cal-page,
+body.light-mode main.app-content .cal-page,
+[data-theme="light"] main.app-content .cal-page,
+.theme-light main.app-content .cal-page {
     --cal-bg-card: #ffffff;
     --cal-bg-input: #f8fafc;
-    --cal-border: rgba(15, 23, 42, 0.12);
+    --cal-border: rgba(15, 23, 42, 0.14);
     --cal-text: #0f172a;
-    --cal-muted: #64748b;
+    --cal-muted: #475569;
     --cal-accent: #7c3aed;
     --cal-accent-soft: rgba(124, 58, 237, 0.12);
 }
@@ -62,6 +66,7 @@ main.app-content .cal-head h1 {
     font-size: 2rem;
     font-weight: 700;
     line-height: 1.2;
+    color: var(--cal-text);
 }
 
 main.app-content .cal-eyebrow {
@@ -69,7 +74,7 @@ main.app-content .cal-eyebrow {
     font-size: 0.75rem;
     letter-spacing: 0.15em;
     text-transform: uppercase;
-    color: #a78bfa;
+    color: var(--cal-accent);
     font-weight: 700;
 }
 
@@ -154,6 +159,27 @@ main.app-content .cal-alert-danger {
     color: #ff8fa1;
 }
 
+body.light-theme main.app-content .cal-alert-success,
+body.light main.app-content .cal-alert-success,
+body.light-mode main.app-content .cal-alert-success,
+[data-theme="light"] main.app-content .cal-alert-success,
+.theme-light main.app-content .cal-alert-success {
+    color: #15803d;
+}
+
+body.light-theme main.app-content .cal-alert-error,
+body.light-theme main.app-content .cal-alert-danger,
+body.light main.app-content .cal-alert-error,
+body.light main.app-content .cal-alert-danger,
+body.light-mode main.app-content .cal-alert-error,
+body.light-mode main.app-content .cal-alert-danger,
+[data-theme="light"] main.app-content .cal-alert-error,
+[data-theme="light"] main.app-content .cal-alert-danger,
+.theme-light main.app-content .cal-alert-error,
+.theme-light main.app-content .cal-alert-danger {
+    color: #b91c1c;
+}
+
 main.app-content .cal-page .cal-filters {
     display: flex !important;
     flex-wrap: wrap;
@@ -223,6 +249,10 @@ main.app-content .cal-table th {
     background: rgba(255, 255, 255, 0.02);
 }
 
+main.app-content .cal-table td {
+    color: var(--cal-text);
+}
+
 main.app-content .cal-table tbody tr:last-child td {
     border-bottom: 0;
 }
@@ -233,6 +263,14 @@ main.app-content .cal-table tbody tr:hover {
 
 main.app-content .cal-past {
     opacity: 0.55;
+}
+
+body.light-theme main.app-content .cal-past,
+body.light main.app-content .cal-past,
+body.light-mode main.app-content .cal-past,
+[data-theme="light"] main.app-content .cal-past,
+.theme-light main.app-content .cal-past {
+    opacity: 0.82;
 }
 
 main.app-content .cal-empty {
@@ -273,15 +311,27 @@ main.app-content .cal-badge-no {
     color: #ff8fa1;
 }
 
-body.light-theme main.app-content .cal-badge {
+body.light-theme main.app-content .cal-badge,
+body.light main.app-content .cal-badge,
+body.light-mode main.app-content .cal-badge,
+[data-theme="light"] main.app-content .cal-badge,
+.theme-light main.app-content .cal-badge {
     color: #5b21b6;
 }
 
-body.light-theme main.app-content .cal-badge-yes {
+body.light-theme main.app-content .cal-badge-yes,
+body.light main.app-content .cal-badge-yes,
+body.light-mode main.app-content .cal-badge-yes,
+[data-theme="light"] main.app-content .cal-badge-yes,
+.theme-light main.app-content .cal-badge-yes {
     color: #15803d;
 }
 
-body.light-theme main.app-content .cal-badge-no {
+body.light-theme main.app-content .cal-badge-no,
+body.light main.app-content .cal-badge-no,
+body.light-mode main.app-content .cal-badge-no,
+[data-theme="light"] main.app-content .cal-badge-no,
+.theme-light main.app-content .cal-badge-no {
     color: #be123c;
 }
 

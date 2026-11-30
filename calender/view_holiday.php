@@ -26,10 +26,15 @@ include __DIR__ . '/../includes/header.php';
     border-radius: 12px;
     color: #f5f3ff;
 }
-body.light-theme .vh-box {
+body.light-theme .vh-box,
+body.light .vh-box,
+body.light-mode .vh-box,
+[data-theme="light"] .vh-box,
+.theme-light .vh-box {
     background: #ffffff;
-    border-color: #e2e8f0;
+    border-color: #cbd5e1;
     color: #0f172a;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
 }
 .vh-top {
     display: flex;
@@ -41,6 +46,7 @@ body.light-theme .vh-box {
 .vh-top h1 {
     margin: 0;
     font-size: 1.6rem;
+    color: inherit;
 }
 .vh-list {
     margin: 0 0 20px;
@@ -48,8 +54,13 @@ body.light-theme .vh-box {
     border-radius: 8px;
     overflow: hidden;
 }
-body.light-theme .vh-list {
-    border-color: #e2e8f0;
+body.light-theme .vh-list,
+body.light .vh-list,
+body.light-mode .vh-list,
+[data-theme="light"] .vh-list,
+.theme-light .vh-list {
+    border-color: #cbd5e1;
+    background: #ffffff;
 }
 .vh-row {
     display: grid;
@@ -58,8 +69,13 @@ body.light-theme .vh-list {
     padding: 12px 14px;
     border-bottom: 1px solid #342f4d;
 }
-body.light-theme .vh-row {
+body.light-theme .vh-row,
+body.light .vh-row,
+body.light-mode .vh-row,
+[data-theme="light"] .vh-row,
+.theme-light .vh-row {
     border-bottom-color: #e2e8f0;
+    background: #ffffff;
 }
 .vh-row:last-child {
     border-bottom: 0;
@@ -69,11 +85,16 @@ body.light-theme .vh-row {
     color: #a5a0b8;
     font-weight: 600;
 }
-body.light-theme .vh-row dt {
-    color: #64748b;
+body.light-theme .vh-row dt,
+body.light .vh-row dt,
+body.light-mode .vh-row dt,
+[data-theme="light"] .vh-row dt,
+.theme-light .vh-row dt {
+    color: #475569;
 }
 .vh-row dd {
     margin: 0;
+    color: inherit;
 }
 .vh-actions {
     display: flex;
@@ -100,7 +121,11 @@ body.light-theme .vh-row dt {
     font-weight: 600;
     cursor: pointer;
 }
-body.light-theme .vh-btn {
+body.light-theme .vh-btn,
+body.light .vh-btn,
+body.light-mode .vh-btn,
+[data-theme="light"] .vh-btn,
+.theme-light .vh-btn {
     background: #f8fafc;
     border-color: #cbd5e1;
     color: #0f172a;
@@ -126,7 +151,6 @@ body.light-theme .vh-btn {
 <div class="vh-box">
     <div class="vh-top">
         <h1>Holiday Details</h1>
-        <a href="index.php" class="vh-btn">← Holiday List</a>
     </div>
 
     <dl class="vh-list">

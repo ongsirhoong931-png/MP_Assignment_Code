@@ -160,24 +160,195 @@ $isEditing = isset($_GET['edit']) && $_GET['edit'] === '1';
 $pageTitle = 'Student Profile - ' . ($student['student_name'] ?? $id);
 require __DIR__ . '/../includes/header.php';
 ?>
+<link rel="stylesheet" href="<?= h(url('assets/css/student.css')) ?>?v=<?= time() ?>">
 
-<div style="max-width: 600px; margin: 0 auto; padding-bottom: 40px;">
-    
-    <!-- Profile Card Container -->
-    <div class="am-card" style="background: rgba(25, 20, 35, 0.95); border: 1px solid rgba(139, 124, 246, 0.2); border-radius: 16px; padding: 36px; text-align: center; box-shadow: 0 8px 32px rgba(0,0,0,0.3);">
-        
+<style>
+.vs-wrap {
+    --vs-card-bg: rgba(25, 20, 35, 0.95);
+    --vs-card-border: rgba(139, 124, 246, 0.25);
+    --vs-card-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    --vs-text: #ffffff;
+    --vs-muted: #9a94b2;
+    --vs-role: #a29bfe;
+    --vs-divider: rgba(255, 255, 255, 0.08);
+    --vs-row-border: rgba(255, 255, 255, 0.06);
+    --vs-badge-border: #191423;
+    --vs-input-bg: rgba(255, 255, 255, 0.05);
+    --vs-input-border: rgba(255, 255, 255, 0.2);
+    --vs-active: #00b894;
+    --vs-inactive: #ff7675;
+
+    max-width: 600px;
+    margin: 0 auto;
+    padding-bottom: 40px;
+}
+
+body.light .vs-wrap,
+body.light-mode .vs-wrap,
+body.light-theme .vs-wrap,
+[data-theme="light"] .vs-wrap,
+.theme-light .vs-wrap {
+    --vs-card-bg: #ffffff;
+    --vs-card-border: #cbd5e1;
+    --vs-card-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+    --vs-text: #0f172a;
+    --vs-muted: #475569;
+    --vs-role: #553c9a;
+    --vs-divider: #e2e8f0;
+    --vs-row-border: #f1f5f9;
+    --vs-badge-border: #ffffff;
+    --vs-input-bg: #f8fafc;
+    --vs-input-border: #cbd5e1;
+    --vs-active: #15803d;
+    --vs-inactive: #dc2626;
+}
+
+.vs-wrap .vs-card {
+    background: var(--vs-card-bg) !important;
+    border: 1px solid var(--vs-card-border) !important;
+    border-radius: 16px;
+    padding: 36px;
+    text-align: center;
+    box-shadow: var(--vs-card-shadow) !important;
+    color: var(--vs-text) !important;
+}
+
+.vs-wrap .vs-avatar-box {
+    position: relative;
+    width: 110px;
+    height: 110px;
+    margin: 0 auto 20px auto;
+}
+
+.vs-wrap .vs-avatar-img,
+.vs-wrap .vs-avatar-placeholder {
+    width: 110px;
+    height: 110px;
+    border-radius: 50%;
+    border: 3px solid rgba(139, 124, 246, 0.5);
+}
+
+.vs-wrap .vs-avatar-img {
+    object-fit: cover;
+}
+
+.vs-wrap .vs-avatar-placeholder {
+    background: rgba(139, 124, 246, 0.16);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 42px;
+    font-weight: bold;
+    color: var(--vs-role);
+}
+
+.vs-wrap .vs-camera-btn {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    width: 34px;
+    height: 34px;
+    background: #6c5ce7;
+    color: #ffffff;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    border: 2px solid var(--vs-badge-border) !important;
+    font-size: 14px;
+    margin: 0;
+}
+
+.vs-wrap .vs-name {
+    margin: 0 0 6px 0;
+    font-size: 24px;
+    color: var(--vs-text) !important;
+}
+
+.vs-wrap .vs-role {
+    margin: 0 0 28px 0;
+    font-size: 14px;
+    color: var(--vs-role) !important;
+    font-weight: 600;
+}
+
+.vs-wrap .vs-rows {
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    border-top: 1px solid var(--vs-divider) !important;
+    padding-top: 24px;
+    font-size: 14px;
+}
+
+.vs-wrap .vs-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid var(--vs-row-border) !important;
+    padding-bottom: 10px;
+}
+
+.vs-wrap .vs-row-last {
+    border-bottom: 0 !important;
+    padding-bottom: 4px;
+}
+
+.vs-wrap .vs-label {
+    color: var(--vs-muted) !important;
+}
+
+.vs-wrap .vs-value {
+    color: var(--vs-text) !important;
+    font-weight: 500;
+    text-align: right;
+}
+
+.vs-wrap .vs-input {
+    background: var(--vs-input-bg) !important;
+    border: 1px solid var(--vs-input-border) !important;
+    color: var(--vs-text) !important;
+    padding: 6px 10px !important;
+    border-radius: 6px;
+    width: 220px;
+    margin: 0 !important;
+}
+
+.vs-wrap .vs-status-active {
+    color: var(--vs-active) !important;
+    font-weight: 600;
+}
+
+.vs-wrap .vs-status-inactive {
+    color: var(--vs-inactive) !important;
+    font-weight: 600;
+}
+
+.vs-wrap .vs-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 30px;
+    flex-wrap: wrap;
+}
+</style>
+
+<div class="vs-wrap">
+    <div class="am-card vs-card">
         <!-- Avatar Section with Camera Upload Badge -->
-        <div style="position: relative; width: 110px; height: 110px; margin: 0 auto 20px auto;">
+        <div class="vs-avatar-box">
             <?php if (!empty($studentAvatar) && file_exists(__DIR__ . '/../' . $studentAvatar)): ?>
-                <img src="<?= h(url($studentAvatar)) ?>" alt="Avatar" style="width: 110px; height: 110px; border-radius: 50%; object-fit: cover; border: 3px solid rgba(139, 124, 246, 0.5);">
+                <img src="<?= h(url($studentAvatar)) ?>" alt="Avatar" class="vs-avatar-img">
             <?php else: ?>
-                <div style="width: 110px; height: 110px; border-radius: 50%; background: rgba(139, 124, 246, 0.2); display: flex; align-items: center; justify-content: center; font-size: 42px; font-weight: bold; color: #8bf6c6; border: 3px solid rgba(139, 124, 246, 0.5);">
+                <div class="vs-avatar-placeholder">
                     <?= h(strtoupper(substr($student['student_name'] ?? 'S', 0, 1))) ?>
                 </div>
             <?php endif; ?>
 
-            <label for="avatar-input" style="position: absolute; bottom: 0; right: 0; width: 34px; height: 34px; background: #6c5ce7; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 2px solid #191423; font-size: 14px;" title="Upload Avatar">
-                &#128247;
+            <label for="avatar-input" class="vs-camera-btn" title="Upload Avatar">
+                📷
             </label>
         </div>
 
@@ -187,8 +358,8 @@ require __DIR__ . '/../includes/header.php';
             <input type="file" id="avatar-input" name="avatar" accept="image/png, image/jpeg, image/webp" onchange="document.getElementById('avatar-form').submit();">
         </form>
 
-        <h2 style="margin: 0 0 6px 0; font-size: 24px; color: #fff;"><?= h($student['student_name']) ?></h2>
-        <p style="margin: 0 0 28px 0; font-size: 14px; color: #a29bfe; font-weight: 500;">Student</p>
+        <h2 class="vs-name"><?= h($student['student_name']) ?></h2>
+        <p class="vs-role">Student</p>
 
         <?php if ($isEditing): ?>
             <!-- Edit Mode Form for Email & Phone -->
@@ -196,73 +367,73 @@ require __DIR__ . '/../includes/header.php';
                 <input type="hidden" name="csrf" value="<?= h(function_exists('csrf') ? csrf() : '') ?>">
                 <input type="hidden" name="action" value="update_profile">
 
-                <div style="text-align: left; display: flex; flex-direction: column; gap: 14px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 24px; font-size: 14px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">
-                        <span style="color: #8c8c9e;">Student ID:</span>
-                        <span style="color: #fff; font-weight: 500;"><?= h($student['student_id']) ?></span>
+                <div class="vs-rows">
+                    <div class="vs-row">
+                        <span class="vs-label">Student ID:</span>
+                        <span class="vs-value"><?= h($student['student_id']) ?></span>
                     </div>
-                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">
-                        <span style="color: #8c8c9e;">Email:</span>
-                        <input type="email" name="student_email" value="<?= h($student['student_email'] ?? '') ?>" required style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.2); color: #fff; padding: 6px 10px; border-radius: 6px; width: 220px;">
+                    <div class="vs-row">
+                        <span class="vs-label">Email:</span>
+                        <input type="email" name="student_email" value="<?= h($student['student_email'] ?? '') ?>" required class="vs-input">
                     </div>
-                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">
-                        <span style="color: #8c8c9e;">Phone:</span>
-                        <input type="text" name="student_phone_number" value="<?= h($student['student_phone_number'] ?? '') ?>" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.2); color: #fff; padding: 6px 10px; border-radius: 6px; width: 220px;">
+                    <div class="vs-row">
+                        <span class="vs-label">Phone:</span>
+                        <input type="text" name="student_phone_number" value="<?= h($student['student_phone_number'] ?? '') ?>" class="vs-input">
                     </div>
-                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">
-                        <span style="color: #8c8c9e;">Primary Class:</span>
-                        <span style="color: #fff; font-weight: 500;"><?= h(!empty($student['grade_level']) ? $student['grade_level'] . ' - ' . $student['section'] : 'Not Assigned') ?></span>
+                    <div class="vs-row">
+                        <span class="vs-label">Primary Class:</span>
+                        <span class="vs-value"><?= h(!empty($student['grade_level']) ? $student['grade_level'] . ' - ' . $student['section'] : 'Not Assigned') ?></span>
                     </div>
-                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">
-                        <span style="color: #8c8c9e;">Username:</span>
-                        <span style="color: #fff; font-weight: 500;"><?= h($student['username'] ?? 'No Login Account') ?></span>
+                    <div class="vs-row">
+                        <span class="vs-label">Username:</span>
+                        <span class="vs-value"><?= h($student['username'] ?? 'No Login Account') ?></span>
                     </div>
-                    <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 4px;">
-                        <span style="color: #8c8c9e;">Status:</span>
-                        <span style="color: <?= ($student['is_active'] ?? 1) ? '#00b894' : '#ff7675' ?>; font-weight: 600;">
+                    <div class="vs-row vs-row-last">
+                        <span class="vs-label">Status:</span>
+                        <span class="<?= ($student['is_active'] ?? 1) ? 'vs-status-active' : 'vs-status-inactive' ?>">
                             <?= ($student['is_active'] ?? 1) ? 'Active' : 'Inactive' ?>
                         </span>
                     </div>
                 </div>
 
-                <div style="display: flex; gap: 12px; margin-top: 30px;">
+                <div class="vs-actions">
                     <button type="submit" class="button" style="flex: 1; height: 42px; display: inline-flex; align-items: center; justify-content: center;">Save Changes</button>
                     <a href="<?= h(url('student_management/view_student.php?id=' . urlencode($id))) ?>" class="button button-outline" style="flex: 1; height: 42px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none;">Cancel</a>
                 </div>
             </form>
         <?php else: ?>
             <!-- View Mode Details Grid -->
-            <div style="text-align: left; display: flex; flex-direction: column; gap: 14px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 24px; font-size: 14px;">
-                <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">
-                    <span style="color: #8c8c9e;">Student ID:</span>
-                    <span style="color: #fff; font-weight: 500;"><?= h($student['student_id']) ?></span>
+            <div class="vs-rows">
+                <div class="vs-row">
+                    <span class="vs-label">Student ID:</span>
+                    <span class="vs-value"><?= h($student['student_id']) ?></span>
                 </div>
-                <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">
-                    <span style="color: #8c8c9e;">Email:</span>
-                    <span style="color: #fff; font-weight: 500;"><?= h($student['student_email'] ?? '-') ?></span>
+                <div class="vs-row">
+                    <span class="vs-label">Email:</span>
+                    <span class="vs-value"><?= h($student['student_email'] ?? '-') ?></span>
                 </div>
-                <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">
-                    <span style="color: #8c8c9e;">Phone:</span>
-                    <span style="color: #fff; font-weight: 500;"><?= h($student['student_phone_number'] ?? '-') ?></span>
+                <div class="vs-row">
+                    <span class="vs-label">Phone:</span>
+                    <span class="vs-value"><?= h($student['student_phone_number'] ?? '-') ?></span>
                 </div>
-                <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">
-                    <span style="color: #8c8c9e;">Primary Class:</span>
-                    <span style="color: #fff; font-weight: 500;"><?= h(!empty($student['grade_level']) ? $student['grade_level'] . ' - ' . $student['section'] : 'Not Assigned') ?></span>
+                <div class="vs-row">
+                    <span class="vs-label">Primary Class:</span>
+                    <span class="vs-value"><?= h(!empty($student['grade_level']) ? $student['grade_level'] . ' - ' . $student['section'] : 'Not Assigned') ?></span>
                 </div>
-                <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">
-                    <span style="color: #8c8c9e;">Username:</span>
-                    <span style="color: #fff; font-weight: 500;"><?= h($student['username'] ?? 'No Login Account') ?></span>
+                <div class="vs-row">
+                    <span class="vs-label">Username:</span>
+                    <span class="vs-value"><?= h($student['username'] ?? 'No Login Account') ?></span>
                 </div>
-                <div style="display: flex; justify-content: space-between; padding-bottom: 4px;">
-                    <span style="color: #8c8c9e;">Status:</span>
-                    <span style="color: <?= ($student['is_active'] ?? 1) ? '#00b894' : '#ff7675' ?>; font-weight: 600;">
+                <div class="vs-row vs-row-last">
+                    <span class="vs-label">Status:</span>
+                    <span class="<?= ($student['is_active'] ?? 1) ? 'vs-status-active' : 'vs-status-inactive' ?>">
                         <?= ($student['is_active'] ?? 1) ? 'Active' : 'Inactive' ?>
                     </span>
                 </div>
             </div>
 
             <!-- Action Buttons -->
-            <div style="display: flex; gap: 12px; margin-top: 30px;">
+            <div class="vs-actions">
                 <?php if (!empty($studentAvatar)): ?>
                     <form method="post" style="flex: 1;">
                         <input type="hidden" name="csrf" value="<?= h(function_exists('csrf') ? csrf() : '') ?>">
@@ -276,7 +447,6 @@ require __DIR__ . '/../includes/header.php';
                 <a href="<?= h(url('index.php')) ?>" class="button button-outline" style="flex: 1; height: 42px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none;">Dashboard</a>
             </div>
         <?php endif; ?>
-
     </div>
 </div>
 

@@ -47,32 +47,33 @@ if (!$student) {
 $pageTitle = 'Student Profile - ' . ($student['student_name'] ?? $studentId);
 require_once __DIR__ . '/includes/header.php';
 ?>
+<link rel="stylesheet" href="../assets/css/student.css?v=<?= time() ?>">
 
-<div style="max-width: 800px; margin: 0 auto; padding: 20px;">
+<div class="stu-profile-page" style="max-width: 800px; margin: 0 auto; padding: 20px;">
     <h1>Student Profile</h1>
 
-    <div class="am-card" style="margin-top: 20px; padding: 24px;">
+    <div class="am-card stu-profile-card" style="margin-top: 20px; padding: 24px;">
         <div style="display: flex; align-items: center; gap: 20px; margin-bottom: 24px;">
-            <div style="width: 70px; height: 70px; border-radius: 50%; background: rgba(139, 124, 246, 0.2); display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: bold; color: var(--primary, #8bf6c6);">
+            <div class="stu-profile-avatar" style="width: 70px; height: 70px; border-radius: 50%; background: rgba(139, 124, 246, 0.2); display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: bold; color: var(--primary, #7c5dfa);">
                 <?= h(strtoupper(substr($student['student_name'] ?? 'S', 0, 1))) ?>
             </div>
             <div>
                 <h2 style="margin: 0 0 4px 0;"><?= h($student['student_name'] ?? 'Student') ?></h2>
-                <p style="margin: 0; opacity: 0.7; font-size: 14px;">ID: <?= h($student['student_id']) ?></p>
+                <p style="margin: 0; opacity: 0.75; font-size: 14px;">ID: <?= h($student['student_id']) ?></p>
             </div>
         </div>
 
-        <dl class="lv-detail" style="display: grid; grid-template-columns: 180px 1fr; gap: 12px 16px; font-size: 14px;">
-            <dt style="font-weight: bold; opacity: 0.8;">Student ID</dt>
+        <dl class="lv-detail stu-profile-detail" style="display: grid; grid-template-columns: 180px 1fr; gap: 12px 16px; font-size: 14px;">
+            <dt style="font-weight: bold; opacity: 0.85;">Student ID</dt>
             <dd style="margin: 0;"><?= h($student['student_id']) ?></dd>
 
-            <dt style="font-weight: bold; opacity: 0.8;">Full Name</dt>
+            <dt style="font-weight: bold; opacity: 0.85;">Full Name</dt>
             <dd style="margin: 0;"><?= h($student['student_name'] ?? '-') ?></dd>
 
-            <dt style="font-weight: bold; opacity: 0.8;">Class</dt>
+            <dt style="font-weight: bold; opacity: 0.85;">Class</dt>
             <dd style="margin: 0;"><?= h($student['student_class'] ?? '-') ?></dd>
 
-            <dt style="font-weight: bold; opacity: 0.8;">Email / Contact</dt>
+            <dt style="font-weight: bold; opacity: 0.85;">Email / Contact</dt>
             <dd style="margin: 0;"><?= h($student['email'] ?? $student['contact'] ?? '-') ?></dd>
         </dl>
     </div>

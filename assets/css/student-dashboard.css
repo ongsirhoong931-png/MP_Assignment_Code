@@ -1,0 +1,335 @@
+/* ==========================================
+   EDUVEX ACADEMY - STUDENT DASHBOARD STYLES
+   Dark mode default + Light mode support
+   ========================================== */
+
+.sd-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+/* Hero Banner (Dark default) */
+.sd-hero {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 22px 24px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, rgba(124, 92, 250, 0.22), rgba(30, 27, 46, 0.94));
+    border: 1px solid rgba(167, 139, 250, 0.3);
+    color: #f8fafc;
+}
+
+.sd-hero h1 {
+    margin: 0 0 6px;
+    font-size: 1.75rem;
+    color: #ffffff;
+}
+
+.sd-sub {
+    margin: 0;
+    color: rgba(241, 245, 249, 0.85);
+    font-size: 0.95rem;
+}
+
+.sd-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.sd-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #f5f3ff;
+}
+
+/* Quick Action Buttons */
+.sd-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.sd-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 0.9rem;
+    text-decoration: none;
+    transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.sd-btn:hover {
+    transform: translateY(-1px);
+}
+
+.sd-btn-primary {
+    background: #7c5cfa;
+    color: #ffffff;
+}
+
+.sd-btn-primary:hover {
+    background: #6b4ae8;
+}
+
+.sd-btn-ghost {
+    background: rgba(255, 255, 255, 0.1);
+    color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.sd-btn-ghost:hover {
+    background: rgba(255, 255, 255, 0.16);
+}
+
+/* KPI Stat Cards (Dark default) */
+.sd-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 14px;
+}
+
+.sd-stat-card {
+    padding: 18px 20px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.sd-stat-label {
+    font-size: 0.82rem;
+    opacity: 0.78;
+    margin-bottom: 6px;
+}
+
+.sd-stat-value {
+    font-size: 1.65rem;
+    font-weight: 700;
+    line-height: 1.15;
+}
+
+.sd-stat-meta {
+    margin-top: 6px;
+    font-size: 0.8rem;
+    opacity: 0.75;
+}
+
+/* Content Grid & Cards (Dark default) */
+.sd-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 18px;
+}
+
+.sd-card {
+    padding: 20px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.sd-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+.sd-card-head h2 {
+    margin: 0;
+    font-size: 1.1rem;
+}
+
+.sd-link {
+    font-size: 0.85rem;
+    text-decoration: none;
+    color: #c4b5fd;
+    font-weight: 600;
+}
+
+.sd-link:hover {
+    text-decoration: underline;
+}
+
+/* Lists & Items (Dark default) */
+.sd-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.sd-item {
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.sd-item-title {
+    font-weight: 600;
+    font-size: 0.95rem;
+    margin-bottom: 3px;
+}
+
+.sd-item-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+.sd-item-link:hover {
+    color: #c4b5fd;
+    text-decoration: underline;
+}
+
+.sd-item-sub {
+    font-size: 0.82rem;
+    opacity: 0.78;
+}
+
+.sd-tag {
+    white-space: nowrap;
+    font-size: 0.76rem;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(124, 92, 250, 0.22);
+    border: 1px solid rgba(167, 139, 250, 0.32);
+    color: #e9d5ff;
+    font-weight: 700;
+}
+
+.sd-empty {
+    padding: 18px;
+    text-align: center;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px dashed rgba(255, 255, 255, 0.12);
+    font-size: 0.9rem;
+    opacity: 0.8;
+}
+
+/* ==========================================
+   LIGHT MODE OVERRIDES
+   ========================================== */
+body.light .sd-hero,
+body.light-mode .sd-hero,
+[data-theme="light"] .sd-hero,
+.theme-light .sd-hero {
+    background: linear-gradient(135deg, rgba(124, 92, 250, 0.14), rgba(245, 243, 255, 0.96));
+    border-color: rgba(124, 92, 250, 0.28);
+    color: #1e1b2e;
+}
+
+body.light .sd-hero h1,
+body.light-mode .sd-hero h1,
+[data-theme="light"] .sd-hero h1,
+.theme-light .sd-hero h1 {
+    color: #1e1b2e;
+}
+
+body.light .sd-sub,
+body.light-mode .sd-sub,
+[data-theme="light"] .sd-sub,
+.theme-light .sd-sub {
+    color: #475569;
+}
+
+body.light .sd-pill,
+body.light-mode .sd-pill,
+[data-theme="light"] .sd-pill,
+.theme-light .sd-pill {
+    background: rgba(124, 92, 250, 0.14);
+    border-color: rgba(124, 92, 250, 0.3);
+    color: #4c1d95;
+}
+
+body.light .sd-btn-ghost,
+body.light-mode .sd-btn-ghost,
+[data-theme="light"] .sd-btn-ghost,
+.theme-light .sd-btn-ghost {
+    background: #ffffff;
+    color: #1e1b2e;
+    border-color: rgba(124, 92, 250, 0.32);
+}
+
+body.light .sd-btn-ghost:hover,
+body.light-mode .sd-btn-ghost:hover,
+[data-theme="light"] .sd-btn-ghost:hover,
+.theme-light .sd-btn-ghost:hover {
+    background: #f5f3ff;
+}
+
+body.light .sd-stat-card,
+body.light-mode .sd-stat-card,
+[data-theme="light"] .sd-stat-card,
+.theme-light .sd-stat-card,
+body.light .sd-card,
+body.light-mode .sd-card,
+[data-theme="light"] .sd-card,
+.theme-light .sd-card {
+    background: #ffffff;
+    border-color: rgba(124, 92, 250, 0.18);
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+
+body.light .sd-link,
+body.light-mode .sd-link,
+[data-theme="light"] .sd-link,
+.theme-light .sd-link,
+body.light .sd-item-link:hover,
+body.light-mode .sd-item-link:hover,
+[data-theme="light"] .sd-item-link:hover,
+.theme-light .sd-item-link:hover {
+    color: #5b21b6;
+}
+
+body.light .sd-item,
+body.light-mode .sd-item,
+[data-theme="light"] .sd-item,
+.theme-light .sd-item {
+    background: #f8fafc;
+    border-color: rgba(124, 92, 250, 0.16);
+    color: #1e293b;
+}
+
+body.light .sd-tag,
+body.light-mode .sd-tag,
+[data-theme="light"] .sd-tag,
+.theme-light .sd-tag {
+    background: rgba(124, 92, 250, 0.15);
+    border-color: rgba(124, 92, 250, 0.28);
+    color: #4c1d95;
+}
+
+body.light .sd-empty,
+body.light-mode .sd-empty,
+[data-theme="light"] .sd-empty,
+.theme-light .sd-empty {
+    background: #f8fafc;
+    border-color: rgba(124, 92, 250, 0.2);
+    color: #475569;
+}

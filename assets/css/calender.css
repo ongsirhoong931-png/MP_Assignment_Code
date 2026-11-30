@@ -1,4 +1,3 @@
-
 /* =========================================================
    EDUVEX Academy — Academic Calendar & Holiday Module
    File: assets/css/calendar.css
@@ -7,7 +6,7 @@
 
 
 /* =========================================================
-   1. THEME VARIABLES & PAGE CONTAINER
+1. THEME VARIABLES & PAGE CONTAINER
    ========================================================= */
 
 .app-content .cal-page {
@@ -47,32 +46,36 @@
     margin: 0 auto;
 }
 
-/* Light theme */
-body.light-theme .app-content .cal-page {
+/* Light theme (supports .light-theme, .light, .light-mode, and [data-theme="light"]) */
+body.light-theme .app-content .cal-page,
+body.light .app-content .cal-page,
+body.light-mode .app-content .cal-page,
+[data-theme="light"] .app-content .cal-page,
+.theme-light .app-content .cal-page {
     --cal-surface: #ffffff;
-    --cal-surface-elevated: #f8fafc;
+    --cal-surface-elevated: #f1f5f9;
     --cal-input: #f8fafc;
 
-    --cal-border: #e5e7eb;
-    --cal-border-strong: #cbd5e1;
+    --cal-border: #cbd5e1;
+    --cal-border-strong: #94a3b8;
 
-    --cal-text: #1e293b;
-    --cal-muted: #64748b;
+    --cal-text: #0f172a;
+    --cal-muted: #475569;
 
     --cal-primary: #6650c9;
     --cal-primary-hover: #5340ad;
     --cal-primary-soft: rgba(102, 80, 201, 0.08);
 
     --cal-danger: #dc2626;
-    --cal-danger-soft: rgba(220, 38, 38, 0.08);
+    --cal-danger-soft: rgba(220, 38, 38, 0.1);
 
     --cal-success: #16a34a;
-    --cal-success-soft: rgba(22, 163, 74, 0.08);
+    --cal-success-soft: rgba(22, 163, 74, 0.1);
 }
 
 
 /* =========================================================
-   2. PAGE HEADER
+2. PAGE HEADER
    ========================================================= */
 
 .app-content .cal-page .cal-head {
@@ -116,7 +119,7 @@ body.light-theme .app-content .cal-page {
 
 
 /* =========================================================
-   3. BUTTONS
+3. BUTTONS
    ========================================================= */
 
 .app-content .cal-page .cal-btn,
@@ -201,7 +204,7 @@ body.light-theme .app-content .cal-page {
 
 
 /* =========================================================
-   4. ALERT MESSAGES
+4. ALERT MESSAGES
    ========================================================= */
 
 .app-content .cal-page .cal-alert {
@@ -228,18 +231,30 @@ body.light-theme .app-content .cal-page {
     color: #fca5a5;
 }
 
-body.light-theme .app-content .cal-page .cal-alert-success {
+body.light-theme .app-content .cal-page .cal-alert-success,
+body.light .app-content .cal-page .cal-alert-success,
+body.light-mode .app-content .cal-page .cal-alert-success,
+[data-theme="light"] .app-content .cal-page .cal-alert-success,
+.theme-light .app-content .cal-page .cal-alert-success {
     color: #15803d;
 }
 
 body.light-theme .app-content .cal-page .cal-alert-error,
-body.light-theme .app-content .cal-page .cal-alert-danger {
+body.light-theme .app-content .cal-page .cal-alert-danger,
+body.light .app-content .cal-page .cal-alert-error,
+body.light .app-content .cal-page .cal-alert-danger,
+body.light-mode .app-content .cal-page .cal-alert-error,
+body.light-mode .app-content .cal-page .cal-alert-danger,
+[data-theme="light"] .app-content .cal-page .cal-alert-error,
+[data-theme="light"] .app-content .cal-page .cal-alert-danger,
+.theme-light .app-content .cal-page .cal-alert-error,
+.theme-light .app-content .cal-page .cal-alert-danger {
     color: #b91c1c;
 }
 
 
 /* =========================================================
-   5. FILTER BAR
+5. FILTER BAR
    ========================================================= */
 
 .app-content .cal-page .cal-filters {
@@ -286,7 +301,7 @@ body.light-theme .app-content .cal-page .cal-alert-danger {
 
 
 /* =========================================================
-   6. MAIN CARD
+6. MAIN CARD
    ========================================================= */
 
 .app-content .cal-page .cal-card {
@@ -304,15 +319,19 @@ body.light-theme .app-content .cal-page .cal-alert-danger {
     box-sizing: border-box;
 }
 
-body.light-theme .app-content .cal-page .cal-card {
+body.light-theme .app-content .cal-page .cal-card,
+body.light .app-content .cal-page .cal-card,
+body.light-mode .app-content .cal-page .cal-card,
+[data-theme="light"] .app-content .cal-page .cal-card,
+.theme-light .app-content .cal-page .cal-card {
     background: #ffffff;
-    border-color: #e2e8f0;
-    box-shadow: 0 8px 25px rgba(15, 23, 42, 0.045);
+    border-color: #cbd5e1;
+    box-shadow: 0 8px 25px rgba(15, 23, 42, 0.05);
 }
 
 
 /* =========================================================
-   7. FORM GRID
+7. FORM GRID
    ========================================================= */
 
 .app-content .cal-page .cal-form-row,
@@ -330,7 +349,7 @@ body.light-theme .app-content .cal-page .cal-card {
 
 
 /* =========================================================
-   8. FORM FIELDS
+8. FORM FIELDS
    ========================================================= */
 
 .app-content .cal-page .cal-field {
@@ -400,13 +419,17 @@ body.light-theme .app-content .cal-page .cal-card {
     color-scheme: dark;
 }
 
-body.light-theme .app-content .cal-page .cal-card input[type="date"] {
+body.light-theme .app-content .cal-page .cal-card input[type="date"],
+body.light .app-content .cal-page .cal-card input[type="date"],
+body.light-mode .app-content .cal-page .cal-card input[type="date"],
+[data-theme="light"] .app-content .cal-page .cal-card input[type="date"],
+.theme-light .app-content .cal-page .cal-card input[type="date"] {
     color-scheme: light;
 }
 
 
 /* =========================================================
-   9. CHECKBOX / TUITION OPTION
+9. CHECKBOX / TUITION OPTION
    ========================================================= */
 
 .app-content .cal-page .cal-toggle,
@@ -476,14 +499,18 @@ body.light-theme .app-content .cal-page .cal-card input[type="date"] {
     color: var(--cal-text);
 }
 
-body.light-theme .app-content .cal-page .cal-check-box {
+body.light-theme .app-content .cal-page .cal-check-box,
+body.light .app-content .cal-page .cal-check-box,
+body.light-mode .app-content .cal-page .cal-check-box,
+[data-theme="light"] .app-content .cal-page .cal-check-box,
+.theme-light .app-content .cal-page .cal-check-box {
     background: #f8fafc;
-    border-color: #e2e8f0;
+    border-color: #cbd5e1;
 }
 
 
 /* =========================================================
-   10. VALIDATION ERRORS
+10. VALIDATION ERRORS
    ========================================================= */
 
 .app-content .cal-page .cal-error {
@@ -493,13 +520,17 @@ body.light-theme .app-content .cal-page .cal-check-box {
     margin-top: 2px;
 }
 
-body.light-theme .app-content .cal-page .cal-error {
+body.light-theme .app-content .cal-page .cal-error,
+body.light .app-content .cal-page .cal-error,
+body.light-mode .app-content .cal-page .cal-error,
+[data-theme="light"] .app-content .cal-page .cal-error,
+.theme-light .app-content .cal-page .cal-error {
     color: #dc2626;
 }
 
 
 /* =========================================================
-   11. FORM ACTION BUTTONS
+11. FORM ACTION BUTTONS
    ========================================================= */
 
 .app-content .cal-page .cal-actions {
@@ -539,7 +570,7 @@ body.light-theme .app-content .cal-page .cal-error {
 
 
 /* =========================================================
-   12. HOLIDAY TABLE
+12. HOLIDAY TABLE
    ========================================================= */
 
 .app-content .cal-page .cal-table-wrap {
@@ -595,6 +626,14 @@ body.light-theme .app-content .cal-page .cal-error {
     opacity: 0.55;
 }
 
+body.light-theme .app-content .cal-page .cal-past,
+body.light .app-content .cal-page .cal-past,
+body.light-mode .app-content .cal-page .cal-past,
+[data-theme="light"] .app-content .cal-page .cal-past,
+.theme-light .app-content .cal-page .cal-past {
+    opacity: 0.82;
+}
+
 .app-content .cal-page .cal-empty {
     text-align: center;
     padding: 42px 16px;
@@ -612,7 +651,7 @@ body.light-theme .app-content .cal-page .cal-error {
 
 
 /* =========================================================
-   13. HOLIDAY BADGES
+13. HOLIDAY BADGES
    ========================================================= */
 
 .app-content .cal-page .cal-badge {
@@ -641,21 +680,36 @@ body.light-theme .app-content .cal-page .cal-error {
     color: #fca5a5;
 }
 
-body.light-theme .app-content .cal-page .cal-badge {
-    color: #5b21b6;
+body.light-theme .app-content .cal-page .cal-badge,
+body.light .app-content .cal-page .cal-badge,
+body.light-mode .app-content .cal-page .cal-badge,
+[data-theme="light"] .app-content .cal-page .cal-badge,
+.theme-light .app-content .cal-page .cal-badge {
+    background: #ede9fe;
+    color: #4c1d95;
 }
 
-body.light-theme .app-content .cal-page .cal-badge-yes {
+body.light-theme .app-content .cal-page .cal-badge-yes,
+body.light .app-content .cal-page .cal-badge-yes,
+body.light-mode .app-content .cal-page .cal-badge-yes,
+[data-theme="light"] .app-content .cal-page .cal-badge-yes,
+.theme-light .app-content .cal-page .cal-badge-yes {
+    background: #dcfce7;
     color: #15803d;
 }
 
-body.light-theme .app-content .cal-page .cal-badge-no {
+body.light-theme .app-content .cal-page .cal-badge-no,
+body.light .app-content .cal-page .cal-badge-no,
+body.light-mode .app-content .cal-page .cal-badge-no,
+[data-theme="light"] .app-content .cal-page .cal-badge-no,
+.theme-light .app-content .cal-page .cal-badge-no {
+    background: #fee2e2;
     color: #b91c1c;
 }
 
 
 /* =========================================================
-   14. HOLIDAY DETAILS
+14. HOLIDAY DETAILS
    ========================================================= */
 
 .app-content .cal-page .cal-details {
@@ -683,7 +737,7 @@ body.light-theme .app-content .cal-page .cal-badge-no {
 
 
 /* =========================================================
-   15. RESPONSIVE DESIGN
+15. RESPONSIVE DESIGN
    ========================================================= */
 
 @media (max-width: 700px) {
@@ -738,7 +792,7 @@ body.light-theme .app-content .cal-page .cal-badge-no {
 
 
 /* =========================================================
-   16. TABLET
+16. TABLET
    ========================================================= */
 
 @media (min-width: 701px) and (max-width: 1000px) {
@@ -756,7 +810,7 @@ body.light-theme .app-content .cal-page .cal-badge-no {
 
 
 /* =========================================================
-   17. LARGE SCREENS
+17. LARGE SCREENS
    ========================================================= */
 
 @media (min-width: 1400px) {

@@ -16,6 +16,8 @@ $attendanceUrl = $role === 'admin'
     ? 'admin/attendance.php'
     : ($role === 'staff' ? 'tutor/attendance.php' : 'student/attendance.php');
 
+$studentProfileUrl = 'student_management/view_student.php?id=' . urlencode((string) (me()['student_id'] ?? ''));
+
 require __DIR__ . '/includes/header.php';
 ?>
 
@@ -64,7 +66,7 @@ require __DIR__ . '/includes/header.php';
         </div>
 
         <?php if ($role === 'student'): ?>
-            <a href="<?= h(url('student_management/view_student.php?id=' . urlencode(me()['student_id'] ?? ''))) ?>" class="preview-item" style="text-decoration: none; color: inherit; display: flex; align-items: center; transition: background 0.2s ease;">
+            <a href="<?= h(url($studentProfileUrl)) ?>" class="preview-item" style="text-decoration: none; color: inherit; display: flex; align-items: center; transition: background 0.2s ease;">
                 <span>👤</span>
                 Student Profile
             </a>
@@ -165,16 +167,29 @@ require __DIR__ . '/includes/header.php';
 
     <div class="feature-grid">
 
-        <a href="<?= h(url('student_management/index.php')) ?>" class="dashboard-card-link" style="position: relative; z-index: 5; pointer-events: auto; text-decoration: none; color: inherit; display: block; transition: transform 0.2s ease;">
-            <article class="feature-card">
-                <span class="feature-symbol">♙</span>
-                <h3>Students</h3>
-                <p>
-                    Manage student profiles
-                    and enrolments.
-                </p>
-            </article>
-        </a>
+        <?php if ($role === 'student'): ?>
+            <a href="<?= h(url($studentProfileUrl)) ?>" class="dashboard-card-link" style="position: relative; z-index: 5; pointer-events: auto; text-decoration: none; color: inherit; display: block; transition: transform 0.2s ease;">
+                <article class="feature-card">
+                    <span class="feature-symbol">👤</span>
+                    <h3>My Profile</h3>
+                    <p>
+                        View your student profile
+                        and enrolled class details.
+                    </p>
+                </article>
+            </a>
+        <?php else: ?>
+            <a href="<?= h(url('student_management/index.php')) ?>" class="dashboard-card-link" style="position: relative; z-index: 5; pointer-events: auto; text-decoration: none; color: inherit; display: block; transition: transform 0.2s ease;">
+                <article class="feature-card">
+                    <span class="feature-symbol">♙</span>
+                    <h3>Students</h3>
+                    <p>
+                        Manage student profiles
+                        and enrolments.
+                    </p>
+                </article>
+            </a>
+        <?php endif; ?>
 
         <a href="<?= h(url('class_management/index.php')) ?>" class="dashboard-card-link" style="position: relative; z-index: 5; pointer-events: auto; text-decoration: none; color: inherit; display: block; transition: transform 0.2s ease;">
             <article class="feature-card">
