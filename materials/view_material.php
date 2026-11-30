@@ -14,7 +14,72 @@ $m = mat_load_for_view($id);
 
 [$info, $attachments] = mat_details($id);
 
-$canManage = mat_can_manage($m);
+$role = (string) (me()['role'] ?? '');
+$isAdmin = ($role === 'admin');
+$isTutor = ($role === 'staff');
+$isStudent = ($role === 'student');
+
+$currentStaffId = '';
+if ($isTutor) {
+    if (!empty(me()['staff_id'])) {
+        $currentStaffId = (string) me()['staff_id'];
+    }
+    if ($currentStaffId === '' && isset($pdo) && $pdo instanceof PDO) {
+        $userId = me()['user_id'] ?? me()['id'] ?? $_SESSION['user_id'] ?? '';
+        if ($userId !== '') {
+            $stmtStaff = $pdo->prepare('SELECT staff_id FROM user_accounts WHERE user_id = ? LIMIT 1');
+            $stmtStaff->execute([$userId]);
+            $currentStaffId = (string) ($stmtStaff->fetchColumn() ?: '');
+        }
+    }
+}
+
+$currentStudentId = '';
+if ($isStudent) {
+    if (!empty(me()['student_id'])) {
+        $currentStudentId = (string) me()['student_id'];
+    }
+    if ($currentStudentId === '' && isset($pdo) && $pdo instanceof PDO) {
+        $userId = me()['user_id'] ?? me()['id'] ?? $_SESSION['user_id'] ?? '';
+        if ($userId !== '') {
+            $stmtStudent = $pdo->prepare('SELECT student_id FROM user_accounts WHERE user_id = ? LIMIT 1');
+            $stmtStudent->execute([$userId]);
+            $currentStudentId = (string) ($stmtStudent->fetchColumn() ?: '');
+        }
+    }
+
+    // Students can only view published materials for classes they are enrolled in
+    $matClassId = trim((string) ($m['class_id'] ?? ''));
+    $isPublished = (int) ($m['is_published'] ?? 0) === 1;
+    $isEnrolled = false;
+
+    if ($isPublished && $matClassId !== '' && $currentStudentId !== '' && isset($pdo) && $pdo instanceof PDO) {
+        $stmtEnrol = $pdo->prepare('
+            SELECT 1
+            FROM student_enrolments
+            WHERE student_id = ? AND class_id = ?
+            LIMIT 1
+        ');
+        $stmtEnrol->execute([$currentStudentId, $matClassId]);
+        $isEnrolled = (bool) $stmtEnrol->fetchColumn();
+    }
+
+    if (!$isPublished || !$isEnrolled) {
+        http_response_code(403);
+        if (function_exists('go')) {
+            go('materials/index.php');
+        }
+        exit('Access denied: you are not enrolled in this class or this material is not published.');
+    }
+}
+
+// Strict ownership rule: Admin can manage all; Tutor can manage only own uploads; Student cannot manage
+$canManage = false;
+if ($isAdmin) {
+    $canManage = true;
+} elseif ($isTutor && $currentStaffId !== '') {
+    $canManage = ((string) ($m['created_by_staff_id'] ?? '') === $currentStaffId);
+}
 
 $pageTitle = $m['title'];
 

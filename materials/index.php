@@ -1,4 +1,3 @@
-
 <?php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/role_check.php';
@@ -6,6 +5,51 @@ require_once __DIR__ . '/../includes/role_check.php';
 allow_roles('admin', 'staff', 'student');
 
 $role = (string) (me()['role'] ?? '');
+$isAdmin = ($role === 'admin');
+$isTutor = ($role === 'staff');
+$isStudent = ($role === 'student');
+
+// Resolve current tutor's staff_id
+$currentStaffId = '';
+if ($isTutor) {
+    if (!empty(me()['staff_id'])) {
+        $currentStaffId = (string) me()['staff_id'];
+    }
+    if ($currentStaffId === '') {
+        $userId = me()['user_id'] ?? me()['id'] ?? $_SESSION['user_id'] ?? '';
+        if ($userId !== '') {
+            $stmtStaff = $pdo->prepare('SELECT staff_id FROM user_accounts WHERE user_id = ? LIMIT 1');
+            $stmtStaff->execute([$userId]);
+            $currentStaffId = (string) ($stmtStaff->fetchColumn() ?: '');
+        }
+    }
+}
+
+// Resolve current student's student_id
+$currentStudentId = '';
+if ($isStudent) {
+    if (!empty(me()['student_id'])) {
+        $currentStudentId = (string) me()['student_id'];
+    }
+    if ($currentStudentId === '') {
+        $userId = me()['user_id'] ?? me()['id'] ?? $_SESSION['user_id'] ?? '';
+        if ($userId !== '') {
+            $stmtStudent = $pdo->prepare('SELECT student_id FROM user_accounts WHERE user_id = ? LIMIT 1');
+            $stmtStudent->execute([$userId]);
+            $currentStudentId = (string) ($stmtStudent->fetchColumn() ?: '');
+        }
+    }
+}
+
+$canManageMaterial = function (array $material) use ($isAdmin, $isTutor, $currentStaffId): bool {
+    if ($isAdmin) {
+        return true;
+    }
+    if ($isTutor && $currentStaffId !== '') {
+        return (string) ($material['created_by_staff_id'] ?? '') === $currentStaffId;
+    }
+    return false;
+};
 
 $pageTitle = 'Study Materials';
 $extraCss = ['assets/css/material-pages.css'];
@@ -14,27 +58,54 @@ $materials = [];
 $loadError = false;
 
 try {
-    // Admin can view all materials.
-    // Staff and students can view published materials only.
     $sql = "
         SELECT
             m.*,
-            s.subject_name
+            s.subject_name,
+            c.grade_level,
+            c.section
         FROM study_materials m
         LEFT JOIN subjects s
             ON s.subject_id = m.subject_id
+        LEFT JOIN classes c
+            ON c.class_id = m.class_id
     ";
 
-    if ($role !== 'admin') {
-        $sql .= " WHERE m.is_published = 1";
+    $whereClauses = [];
+    $params = [];
+
+    if ($isStudent) {
+        $whereClauses[] = "m.is_published = 1";
+        if ($currentStudentId === '') {
+            $whereClauses[] = "1 = 0";
+        } else {
+            $whereClauses[] = "EXISTS (
+                SELECT 1
+                FROM student_enrolments se
+                WHERE se.class_id = m.class_id
+                  AND se.student_id = ?
+            )";
+            $params[] = $currentStudentId;
+        }
+    } elseif ($isTutor) {
+        if ($currentStaffId !== '') {
+            $whereClauses[] = "(m.is_published = 1 OR m.created_by_staff_id = ?)";
+            $params[] = $currentStaffId;
+        } else {
+            $whereClauses[] = "m.is_published = 1";
+        }
     }
 
-    // Use the columns used by the existing material module.
+    if (!empty($whereClauses)) {
+        $sql .= " WHERE " . implode(" AND ", $whereClauses);
+    }
+
     $sql .= "
         ORDER BY m.release_date DESC, m.material_id DESC
     ";
 
-    $stmt = $pdo->query($sql);
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
     $materials = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 } catch (Throwable $e) {
@@ -58,7 +129,7 @@ require __DIR__ . '/../includes/header.php';
             <p>Access and manage learning resources and lecture PDFs.</p>
         </div>
 
-        <?php if ($role === 'admin'): ?>
+        <?php if ($isAdmin || $isTutor): ?>
             <a href="<?= h(url('materials/create_material.php')) ?>"
                class="material-add-btn">
                 <span>+</span> Add Material
@@ -85,7 +156,7 @@ require __DIR__ . '/../includes/header.php';
             <h2>No study materials available yet</h2>
 
             <p>
-                <?php if ($role === 'admin'): ?>
+                <?php if ($isAdmin || $isTutor): ?>
                     Click the Add Material button to upload your first document.
                 <?php else: ?>
                     Check back later when new learning resources are published.
@@ -127,6 +198,12 @@ require __DIR__ . '/../includes/header.php';
                         : 'No release date';
 
                     $isPublished = (int)($mat['is_published'] ?? 0) === 1;
+
+                    $canManage = $canManageMaterial($mat);
+
+                    $classLabel = !empty($mat['class_id'])
+                        ? trim(($mat['class_id'] ?? '') . (!empty($mat['grade_level']) ? ' - ' . $mat['grade_level'] : '') . (!empty($mat['section']) ? ' ' . $mat['section'] : ''))
+                        : '';
                 ?>
 
                 <article class="material-card">
@@ -155,6 +232,9 @@ require __DIR__ . '/../includes/header.php';
 
                         <div class="material-type">
                             📄 <?= h($mat['content_type'] ?? 'Document') ?>
+                            <?php if ($classLabel !== ''): ?>
+                                 •  🏫 <?= h($classLabel) ?>
+                            <?php endif; ?>
                         </div>
 
                     </div>
@@ -176,7 +256,7 @@ require __DIR__ . '/../includes/header.php';
                                 View Material
                             </a>
 
-                            <?php if ($role === 'admin'): ?>
+                            <?php if ($canManage): ?>
 
                                 <a href="<?= h(url(
                                     'materials/edit_material.php?id=' . urlencode((string)$materialId)

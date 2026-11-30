@@ -1,7 +1,26 @@
 <?php
 require_once __DIR__ . '/../includes/material_functions.php';
 
-mat_require_role(['admin']);
+mat_require_role(['admin', 'staff']);
+
+$role = (string) (me()['role'] ?? '');
+$isAdmin = ($role === 'admin');
+$isTutor = ($role === 'staff');
+
+$currentStaffId = '';
+if ($isTutor) {
+    if (!empty(me()['staff_id'])) {
+        $currentStaffId = (string) me()['staff_id'];
+    }
+    if ($currentStaffId === '' && isset($pdo) && $pdo instanceof PDO) {
+        $userId = me()['user_id'] ?? me()['id'] ?? $_SESSION['user_id'] ?? '';
+        if ($userId !== '') {
+            $stmtStaff = $pdo->prepare('SELECT staff_id FROM user_accounts WHERE user_id = ? LIMIT 1');
+            $stmtStaff->execute([$userId]);
+            $currentStaffId = (string) ($stmtStaff->fetchColumn() ?: '');
+        }
+    }
+}
 
 $pageTitle = 'Create Study Material';
 $submitLabel = 'Create Material';
@@ -9,14 +28,60 @@ $submitLabel = 'Create Material';
 $m = mat_default();
 $errors = [];
 
+[$subjects, $allClasses] = mat_form_options();
+
+// For tutors, prioritize classes taught/managed by this tutor
+$classes = $allClasses;
+if ($isTutor && $currentStaffId !== '' && isset($pdo) && $pdo instanceof PDO) {
+    $stmtTutorClasses = $pdo->prepare("
+        SELECT DISTINCT c.class_id, c.grade_level, c.section
+        FROM classes c
+        LEFT JOIN timetable_schedules t ON t.class_id = c.class_id
+        WHERE c.class_teacher_id = ?
+           OR t.assigned_staff_id = ?
+        ORDER BY c.grade_level ASC, c.section ASC, c.class_id ASC
+    ");
+    $stmtTutorClasses->execute([$currentStaffId, $currentStaffId]);
+    $tutorClasses = $stmtTutorClasses->fetchAll(PDO::FETCH_ASSOC);
+    if (!empty($tutorClasses)) {
+        $classes = $tutorClasses;
+    }
+}
+
+$allowedClassIds = array_map(
+    static fn(array $c): string => (string) ($c['class_id'] ?? ''),
+    $classes
+);
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     [$m, $errors] = mat_read_post();
+
+    $selectedClassId = trim((string) ($m['class_id'] ?? ''));
+
+    if ($isTutor) {
+        if ($currentStaffId === '') {
+            $errors[] = 'Unable to identify your tutor account.';
+        }
+        if ($selectedClassId === '') {
+            $errors[] = 'Please choose a class so students in that class can view this study material.';
+        } elseif (!empty($allowedClassIds) && !in_array($selectedClassId, $allowedClassIds, true)) {
+            $errors[] = 'Please select a valid class assigned to you.';
+        }
+        $m['created_by_staff_id'] = $currentStaffId !== '' ? $currentStaffId : null;
+    } else {
+        $m['created_by_staff_id'] = null;
+    }
 
     if (empty($errors)) {
 
         try {
             $id = mat_create($m);
+
+            if ($isTutor && $currentStaffId !== '' && isset($pdo) && $pdo instanceof PDO) {
+                $stmtOwner = $pdo->prepare('UPDATE study_materials SET created_by_staff_id = ? WHERE material_id = ?');
+                $stmtOwner->execute([$currentStaffId, $id]);
+            }
 
             $message = mat_upload_summary(
                 $id,
@@ -35,8 +100,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-[$subjects, $classes] = mat_form_options();
-
 require __DIR__ . '/../includes/header.php';
 mat_css();
 ?>
@@ -51,7 +114,9 @@ mat_css();
         <h2>Create Study Material</h2>
 
         <p class="form-subtitle">
-            Upload new learning resources and documents.
+            <?= $isTutor
+                ? 'Choose a class and upload learning resources for students in that class.'
+                : 'Upload new learning resources and documents.' ?>
         </p>
 
         <?php if (!empty($errors)): ?>
@@ -128,7 +193,9 @@ mat_css();
 
             <div class="form-group">
 
-                <label for="class_id">Target Class *</label>
+                <label for="class_id">
+                    <?= $isTutor ? 'Select Class (Student Access) *' : 'Target Class *' ?>
+                </label>
 
                 <select id="class_id" name="class_id" required>
 
@@ -141,14 +208,19 @@ mat_css();
                             <?= (string)($m['class_id'] ?? '') === (string)$class['class_id'] ? 'selected' : '' ?>
                         >
                             <?= h(
-                                $class['grade_level'] . ' ' .
-                                $class['section']
+                                ($class['class_id'] ?? '') . ' - ' .
+                                ($class['grade_level'] ?? '') . ' ' .
+                                ($class['section'] ?? '')
                             ) ?>
                         </option>
 
                     <?php endforeach; ?>
 
                 </select>
+
+                <?php if ($isTutor): ?>
+                    <small>Only students enrolled in the selected class will be able to view this material.</small>
+                <?php endif; ?>
 
             </div>
 

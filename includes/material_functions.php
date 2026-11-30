@@ -54,7 +54,7 @@ function mat_require_role(array $roles): void
 function mat_role(): string
 {
     $user = function_exists('me') ? me() : ($_SESSION['user'] ?? []);
-    return (string) ($user['role'] ?? '');
+    return (string) ($user['role'] ?? ($_SESSION['role'] ?? ''));
 }
 
 /**
@@ -63,8 +63,74 @@ function mat_role(): string
 function mat_staff_id(): ?string
 {
     $user = function_exists('me') ? me() : ($_SESSION['user'] ?? []);
-    $id = $user['staff_id'] ?? $user['id'] ?? null;
-    return $id !== null && $id !== '' ? (string) $id : null;
+    if (!empty($user['staff_id'])) {
+        return (string) $user['staff_id'];
+    }
+
+    $userId = $user['user_id'] ?? $user['id'] ?? $_SESSION['user_id'] ?? null;
+    if ($userId !== null && $userId !== '') {
+        try {
+            $pdo = mat_pdo();
+            $stmt = $pdo->prepare("SELECT staff_id FROM user_accounts WHERE user_id = ? LIMIT 1");
+            $stmt->execute([$userId]);
+            $staffId = $stmt->fetchColumn();
+            if ($staffId !== false && $staffId !== null && (string) $staffId !== '') {
+                return (string) $staffId;
+            }
+        } catch (Throwable $e) {
+            error_log('mat_staff_id lookup error: ' . $e->getMessage());
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Get current user's student_id (if logged in as student).
+ */
+function mat_student_id(): ?string
+{
+    $user = function_exists('me') ? me() : ($_SESSION['user'] ?? []);
+    if (!empty($user['student_id'])) {
+        return (string) $user['student_id'];
+    }
+
+    $userId = $user['user_id'] ?? $user['id'] ?? $_SESSION['user_id'] ?? null;
+    if ($userId !== null && $userId !== '') {
+        try {
+            $pdo = mat_pdo();
+            $stmt = $pdo->prepare("SELECT student_id FROM user_accounts WHERE user_id = ? LIMIT 1");
+            $stmt->execute([$userId]);
+            $studentId = $stmt->fetchColumn();
+            if ($studentId !== false && $studentId !== null && (string) $studentId !== '') {
+                return (string) $studentId;
+            }
+        } catch (Throwable $e) {
+            error_log('mat_student_id lookup error: ' . $e->getMessage());
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Check whether a student is enrolled in a given class_id.
+ */
+function mat_student_enrolled_in_class(string $studentId, string $classId): bool
+{
+    if ($studentId === '' || $classId === '') {
+        return false;
+    }
+
+    $pdo = mat_pdo();
+    $stmt = $pdo->prepare("
+        SELECT 1
+        FROM student_enrolments
+        WHERE student_id = ? AND class_id = ?
+        LIMIT 1
+    ");
+    $stmt->execute([$studentId, $classId]);
+    return (bool) $stmt->fetchColumn();
 }
 
 /**
@@ -76,10 +142,21 @@ function mat_can_view(array $mat): bool
     if ($role === 'admin') {
         return true;
     }
-    if ($role === 'staff' && mat_can_manage($mat)) {
-        return true;
+    if ($role === 'staff') {
+        if (mat_can_manage($mat)) {
+            return true;
+        }
+        return (int) ($mat['is_published'] ?? 0) === 1;
     }
-    return (int) ($mat['is_published'] ?? 0) === 1;
+    if ($role === 'student') {
+        if ((int) ($mat['is_published'] ?? 0) !== 1) {
+            return false;
+        }
+        $studentId = mat_student_id() ?? '';
+        $classId   = trim((string) ($mat['class_id'] ?? ''));
+        return mat_student_enrolled_in_class($studentId, $classId);
+    }
+    return false;
 }
 
 /**
@@ -93,7 +170,9 @@ function mat_can_manage(array $mat): bool
     }
     if ($role === 'staff') {
         $staffId = mat_staff_id();
-        $creatorId = isset($mat['created_by_staff_id']) ? (string) $mat['created_by_staff_id'] : null;
+        $creatorId = isset($mat['created_by_staff_id']) && $mat['created_by_staff_id'] !== ''
+            ? (string) $mat['created_by_staff_id']
+            : null;
         return $staffId !== null && $creatorId !== null && $staffId === $creatorId;
     }
     return false;
