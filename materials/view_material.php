@@ -221,14 +221,16 @@ mat_katex_assets();
                     <tbody>
                         <?php foreach ($attachments as $a): ?>
                             <?php
-                            $ext = strtolower((string) ($a['file_type'] ?? ''));
+                            $nameExt = strtolower((string) pathinfo((string) ($a['file_name'] ?? ''), PATHINFO_EXTENSION));
+                            $typeExt = strtolower(ltrim((string) ($a['file_type'] ?? ''), '.'));
+                            $ext = $nameExt !== '' ? $nameExt : $typeExt;
                             $canPreview = !empty($a['file_path']) && in_array($ext, ['pdf', 'png', 'jpg', 'jpeg', 'txt'], true);
                             $previewUrl = url('materials/download_attachment.php?id=' . urlencode($a['attachment_id']) . '&preview=1');
                             ?>
                             <tr>
                                 <td><?= h($a['file_name']) ?></td>
                                 <td>
-                                    <span class="att-type-pill"><?= h($a['file_type']) ?></span>
+                                    <span class="att-type-pill"><?= h($a['file_type'] ?: strtoupper($ext)) ?></span>
                                 </td>
                                 <td><?= h($a['uploaded_at']) ?></td>
                                 <td>
@@ -307,7 +309,7 @@ mat_katex_assets();
 </div>
 
 <script>
-(function () {
+document.addEventListener('DOMContentLoaded', function () {
     var box   = document.getElementById('att-preview-box');
     var frame = document.getElementById('att-preview-frame');
     var title = document.getElementById('att-preview-title');
@@ -316,7 +318,9 @@ mat_katex_assets();
 
     document.querySelectorAll('.js-preview-btn').forEach(function (btn) {
         btn.addEventListener('click', function () {
-            title.textContent = 'Preview: ' + (btn.dataset.name || 'Document');
+            if (title) {
+                title.textContent = 'Preview: ' + (btn.dataset.name || 'Document');
+            }
             frame.src = btn.dataset.url;
             box.hidden = false;
             box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -329,7 +333,7 @@ mat_katex_assets();
             frame.src = 'about:blank';
         });
     }
-})();
+});
 </script>
 
 <?php require __DIR__ . '/../includes/footer.php'; ?>
