@@ -64,31 +64,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $selectedClassId = trim((string) ($m['class_id'] ?? ''));
 
    
-    if (empty($errors)) {
+   if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($errors)) {
 
-        try {
-            $id = mat_create($m);
+    try {
+        $id = mat_create($m);
 
-            if ($isTutor && $currentStaffId !== '' && isset($pdo) && $pdo instanceof PDO) {
-                $stmtOwner = $pdo->prepare('UPDATE study_materials SET created_by_staff_id = ? WHERE material_id = ?');
-                $stmtOwner->execute([$currentStaffId, $id]);
-            }
-
-            $message = mat_upload_summary(
-                $id,
-                'Material created.'
+        if ($isTutor && $currentStaffId !== '' && isset($pdo) && $pdo instanceof PDO) {
+            $stmtOwner = $pdo->prepare(
+                'UPDATE study_materials SET created_by_staff_id = ? WHERE material_id = ?'
             );
 
-            mat_back(
-                $message,
-                'materials/view_material.php?id=' . urlencode($id)
-            );
-
-        } catch (Throwable $e) {
-            error_log('Create Material Error: ' . $e->getMessage());
-            $errors[] = 'Unable to create material: ' . $e->getMessage();
+            $stmtOwner->execute([$currentStaffId, $id]);
         }
+
+        $message = mat_upload_summary(
+            $id,
+            'Material created.'
+        );
+
+        mat_back(
+            $message,
+            'materials/view_material.php?id=' . urlencode($id)
+        );
+
+    } catch (Throwable $e) {
+        error_log('Create Material Error: ' . $e->getMessage());
+        $errors[] = 'Unable to create material: ' . $e->getMessage();
     }
+}
 
 
 require __DIR__ . '/../includes/header.php';
