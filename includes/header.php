@@ -44,6 +44,9 @@ if ($role === 'admin') {
         - <?= h(APP_NAME) ?>
     </title>
 
+        <link rel="icon" type="image/svg+xml"
+          href="<?= h(url('assets/images/favicon.svg')) ?>">
+
     <link rel="stylesheet"
           href="<?= h(url('assets/css/style.css')) ?>">
 
