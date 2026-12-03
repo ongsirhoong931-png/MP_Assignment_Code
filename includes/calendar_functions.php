@@ -261,3 +261,48 @@ function cal_years(): array
     }
     return $years;
 }
+
+/* =====================================================================
+ * SUCCESS / ERROR MESSAGE POPUP (added)
+ * Works on any page that includes this file, no other page needs editing.
+ * ===================================================================== */
+function cal_toast_inject(string $buffer): string
+{
+    $flash = $GLOBALS['cal_pending_toast'] ?? null;
+    if (!is_array($flash) || empty($flash['message'])) {
+        return $buffer;
+    }
+
+    $isError = (($flash['type'] ?? '') === 'error');
+    $bg      = $isError ? '#dc2626' : '#16a34a';
+    $icon    = $isError ? '&#10006;' : '&#10004;';
+    $safe    = htmlspecialchars((string) $flash['message'], ENT_QUOTES, 'UTF-8');
+
+    $html = '<style>
+#cal-toast{position:fixed;top:20px;right:20px;z-index:99999;max-width:360px;
+padding:14px 18px;border-radius:10px;background:' . $bg . ';color:#fff;font-size:0.95rem;
+font-weight:600;box-shadow:0 10px 25px rgba(0,0,0,.3);opacity:1;transition:opacity .5s,transform .5s;}
+#cal-toast.cal-toast-hide{opacity:0;transform:translateY(-10px);}
+</style>
+<div id="cal-toast" role="alert">' . $icon . ' ' . $safe . '</div>
+<script>
+setTimeout(function(){var t=document.getElementById("cal-toast");if(t){t.classList.add("cal-toast-hide");setTimeout(function(){t.remove();},600);}},4000);
+</script>';
+
+    $pos = strripos($buffer, '</body>');
+    if ($pos === false) {
+        return $buffer . $html;
+    }
+    return substr($buffer, 0, $pos) . $html . substr($buffer, $pos);
+}
+
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+    if (!empty($_SESSION['cal_flash']) && is_array($_SESSION['cal_flash'])) {
+        $GLOBALS['cal_pending_toast'] = $_SESSION['cal_flash'];
+        unset($_SESSION['cal_flash']);
+        ob_start('cal_toast_inject');
+    }
+}

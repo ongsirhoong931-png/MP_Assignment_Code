@@ -44,9 +44,12 @@ if ($isTutor) {
 }
 
 $originalOwnerStaffId = $m['created_by_staff_id'] ?? null;
+$originalReleaseDate  = (string) ($m['release_date'] ?? '');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    [$posted, $errors] = mat_read_post();
+    [$posted, $errors] = mat_read_post($originalReleaseDate);
+    $errors = array_merge($errors, mat_validate_uploads('attachments'));
+
     $m = array_merge($m, $posted);
 
     if ($isTutor) {
@@ -58,7 +61,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (empty($errors)) {
         mat_update($id, $m);
         mat_back(
-            mat_upload_summary($id, 'Material updated.'),
+            mat_upload_summary($id, 'Study material updated successfully.'),
             'materials/view_material.php?id=' . urlencode($id)
         );
     }

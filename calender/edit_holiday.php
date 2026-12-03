@@ -18,8 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!cal_csrf_check($_POST['csrf'] ?? null)) {
         $errors['form'] = 'Session expired. Please try again.';
     } else {
-        [$errors, $clean] = cal_validate($_POST, $holiday['override_id']);
-        $values = $clean;
+    [$errors, $clean] = cal_validate($_POST, $holiday['override_id'], $holiday['date']);
 
         if (!$errors) {
             try {

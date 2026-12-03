@@ -58,22 +58,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     [$m, $errors] = mat_read_post();
     $errors = array_merge($errors, mat_validate_uploads('attachments'));
 
+}
+
+
     $selectedClassId = trim((string) ($m['class_id'] ?? ''));
 
-    if ($isTutor) {
-        if ($currentStaffId === '') {
-            $errors[] = 'Unable to identify your tutor account.';
-        }
-        if ($selectedClassId === '') {
-            $errors[] = 'Please choose a class so students in that class can view this study material.';
-        } elseif (!empty($allowedClassIds) && !in_array($selectedClassId, $allowedClassIds, true)) {
-            $errors[] = 'Please select a valid class assigned to you.';
-        }
-        $m['created_by_staff_id'] = $currentStaffId !== '' ? $currentStaffId : null;
-    } else {
-        $m['created_by_staff_id'] = null;
-    }
-
+   
     if (empty($errors)) {
 
         try {
@@ -99,7 +89,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = 'Unable to create material: ' . $e->getMessage();
         }
     }
-}
+
 
 require __DIR__ . '/../includes/header.php';
 mat_css();

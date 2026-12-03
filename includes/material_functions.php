@@ -688,6 +688,8 @@ function mat_handle_delete_attachment(string $attachmentId): void
     $pdo->prepare("DELETE FROM material_attachments WHERE attachment_id = ?")->execute([$attachmentId]);
 
     mat_back('Attachment removed.', 'materials/view_material.php?id=' . urlencode($materialId));
+
+
 }
 
 /**
@@ -703,6 +705,18 @@ function mat_back(string $message, string $relativePath = 'materials/index.php')
     $target = function_exists('url') ? url($relativePath) : '../' . ltrim($relativePath, '/');
     header('Location: ' . $target);
     exit;
+}
+
+function mat_flash_show(): void
+{
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+    if (!empty($_SESSION['flash_message'])) {
+        $msg = htmlspecialchars((string) $_SESSION['flash_message'], ENT_QUOTES, 'UTF-8');
+        unset($_SESSION['flash_message']);
+        echo '<div class="alert alert-success" role="alert">' . $msg . '</div>';
+    }
 }
 
 /**
@@ -752,4 +766,47 @@ function mat_katex_assets(): void
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
         onload="renderMathInElement(document.body);"></script>
 HTML;
+}
+
+/* =====================================================================
+ * SUCCESS MESSAGE POPUP (added)
+ * Works on any page that includes this file, no other page needs editing.
+ * On the page after a redirect (GET), it takes the saved message from the
+ * session and injects a popup just before </body>.
+ * ===================================================================== */
+function mat_toast_inject(string $buffer): string
+{
+    $msg = $GLOBALS['mat_pending_toast'] ?? '';
+    if ($msg === '') {
+        return $buffer;
+    }
+
+    $safe = htmlspecialchars((string) $msg, ENT_QUOTES, 'UTF-8');
+    $html = '<style>
+#mat-toast{position:fixed;top:20px;right:20px;z-index:99999;max-width:360px;
+padding:14px 18px;border-radius:10px;background:#16a34a;color:#fff;font-size:0.95rem;
+font-weight:600;box-shadow:0 10px 25px rgba(0,0,0,.3);opacity:1;transition:opacity .5s,transform .5s;}
+#mat-toast.mat-toast-hide{opacity:0;transform:translateY(-10px);}
+</style>
+<div id="mat-toast" role="alert">&#10004; ' . $safe . '</div>
+<script>
+setTimeout(function(){var t=document.getElementById("mat-toast");if(t){t.classList.add("mat-toast-hide");setTimeout(function(){t.remove();},600);}},4000);
+</script>';
+
+    $pos = strripos($buffer, '</body>');
+    if ($pos === false) {
+        return $buffer . $html;
+    }
+    return substr($buffer, 0, $pos) . $html . substr($buffer, $pos);
+}
+
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+    if (!empty($_SESSION['flash_message'])) {
+        $GLOBALS['mat_pending_toast'] = (string) $_SESSION['flash_message'];
+        unset($_SESSION['flash_message']);
+        ob_start('mat_toast_inject');
+    }
 }
