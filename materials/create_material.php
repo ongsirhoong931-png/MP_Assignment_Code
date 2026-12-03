@@ -56,6 +56,7 @@ $allowedClassIds = array_map(
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     [$m, $errors] = mat_read_post();
+    $errors = array_merge($errors, mat_validate_uploads('attachments'));
 
     $selectedClassId = trim((string) ($m['class_id'] ?? ''));
 

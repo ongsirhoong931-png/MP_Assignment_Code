@@ -2,6 +2,9 @@
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/role_check.php';
 
+date_default_timezone_set('Asia/Kuala_Lumpur');
+
+
 if (!defined('MAT_TYPES')) {
     define('MAT_TYPES', [
         'Document',
@@ -17,6 +20,62 @@ if (!defined('MAT_TYPES')) {
 /**
  * Return the active PDO connection.
  */
+
+/**
+ * Release date: required, valid, not in the past.
+ * On edit, pass the original date so an unchanged old date is still allowed.
+ */
+function mat_validate_release_date(string $date, ?string $originalDate = null): ?string
+{
+    if ($date === '') {
+        return 'Release date is required.';
+    }
+    $d = DateTime::createFromFormat('Y-m-d', $date);
+    if (!$d || $d->format('Y-m-d') !== $date) {
+        return 'Release date is not a valid date.';
+    }
+    if ($date < date('Y-m-d') && $date !== $originalDate) {
+        return 'Release date cannot be in the past. Please select today or a future date.';
+    }
+    return null;
+}
+
+/**
+ * Validate uploaded files BEFORE saving, so users see errors instead of silent skips.
+ */
+function mat_validate_uploads(string $field = 'attachments'): array
+{
+    $errors = [];
+    if (empty($_FILES[$field]) || !is_array($_FILES[$field]['name'])) {
+        return $errors;
+    }
+    $allowed = ['pdf','doc','docx','ppt','pptx','xls','xlsx','png','jpg','jpeg','zip','txt'];
+    $max = 10 * 1024 * 1024;
+
+    foreach ($_FILES[$field]['name'] as $i => $name) {
+        $err  = $_FILES[$field]['error'][$i] ?? UPLOAD_ERR_NO_FILE;
+        $size = (int) ($_FILES[$field]['size'][$i] ?? 0);
+        if ($err === UPLOAD_ERR_NO_FILE) {
+            continue;
+        }
+        $name = basename((string) $name);
+
+        if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE || $size > $max) {
+            $errors[] = "File \"$name\" exceeds the maximum size of 10MB.";
+            continue;
+        }
+        if ($err !== UPLOAD_ERR_OK) {
+            $errors[] = "File \"$name\" failed to upload. Please try again.";
+            continue;
+        }
+        $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+        if (!in_array($ext, $allowed, true)) {
+            $errors[] = "File \"$name\" has an invalid file type. Allowed: " . implode(', ', $allowed) . '.';
+        }
+    }
+    return $errors;
+}
+
 function mat_pdo(): PDO
 {
     global $pdo;
@@ -323,7 +382,7 @@ function mat_form_options(): array
 /**
  * Validate CSRF & read POST input for create/edit material.
  */
-function mat_read_post(): array
+function mat_read_post(?string $originalDate = null): array
 {
     if (function_exists('verify_csrf')) {
         verify_csrf();
@@ -357,6 +416,15 @@ function mat_read_post(): array
     if (!in_array($m['content_type'], MAT_TYPES, true)) {
         $m['content_type'] = 'Document';
     }
+
+    if (mb_strlen($m['title']) > 200) {
+        $errors[] = 'Title must not exceed 200 characters.';
+    }
+    $dateErr = mat_validate_release_date($m['release_date'], $originalDate);
+    if ($dateErr !== null) {
+        $errors[] = $dateErr;
+    }
+
 
     return [$m, $errors];
 }

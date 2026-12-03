@@ -13,6 +13,10 @@ if (!defined('CAL_DAY_TYPES')) {
     ]);
 }
 
+if (!defined('CAL_BLOCK_PAST_DATES')) {
+    define('CAL_BLOCK_PAST_DATES', true); // set false if past holidays must be recorded
+}
+
 function cal_pdo(): PDO
 {
     global $pdo;
@@ -107,7 +111,7 @@ function cal_flash_get(): ?array
     return null;
 }
 
-function cal_validate(array $input, int|string|null $ignoreId = null): array
+function cal_validate(array $input, int|string|null $ignoreId = null, ?string $originalDate = null): array
 {
     $pdo = cal_pdo();
 
@@ -145,6 +149,19 @@ function cal_validate(array $input, int|string|null $ignoreId = null): array
         $errors['description'] = 'Please enter a description.';
     } elseif (mb_strlen($clean['description']) > 255) {
         $errors['description'] = 'Description must be 255 characters or less.';
+    }
+
+     if ($clean['date'] === '') {
+        $errors['date'] = 'Please select a date.';
+    } else {
+        $d = DateTime::createFromFormat('Y-m-d', $clean['date']);
+        if (!$d || $d->format('Y-m-d') !== $clean['date']) {
+            $errors['date'] = 'Invalid date format.';
+        } elseif (CAL_BLOCK_PAST_DATES && $clean['date'] < date('Y-m-d') && $clean['date'] !== $originalDate) {
+            $errors['date'] = 'Holiday date cannot be in the past.';
+        } else {
+            // existing duplicate check stays here, unchanged
+        }
     }
 
     return [$errors, $clean];
