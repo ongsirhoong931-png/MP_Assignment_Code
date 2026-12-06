@@ -26,91 +26,154 @@ if (!$admin) {
 }
 
 $errors = [];
+$success = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();
 
-    $newAdminId = trim($_POST['admin_id'] ?? '');
-    $name = trim($_POST['admin_name'] ?? '');
-    $email = trim($_POST['admin_email'] ?? '');
-    $phone = trim($_POST['admin_phone_number'] ?? '');
-    $username = trim($_POST['username'] ?? '');
+    $newAdminId = trim((string) ($_POST['admin_id'] ?? ''));
+    $name = trim((string) ($_POST['admin_name'] ?? ''));
+    $email = trim((string) ($_POST['admin_email'] ?? ''));
+    $phone = trim((string) ($_POST['admin_phone_number'] ?? ''));
+    $username = trim((string) ($_POST['username'] ?? ''));
 
-    if (!preg_match('/^[A-Za-z0-9_-]{1,12}$/', $newAdminId)) {
-        $errors[] = 'Enter a valid Admin ID (maximum 12 characters, alphanumeric/underscores).';
+    if ($newAdminId === '') {
+        $errors[] = 'Admin ID is required.';
+    } elseif (!preg_match('/^[A-Za-z0-9_-]{1,12}$/', $newAdminId)) {
+        $errors[] = 'Admin ID must be 1 to 12 characters using letters, numbers, hyphens, or underscores only.';
     }
 
-    if ($name === '' || strlen($name) > 120) {
-        $errors[] = 'Enter a valid administrator name.';
+    if ($name === '') {
+        $errors[] = 'Full Name is required.';
+    } elseif (strlen($name) > 120) {
+        $errors[] = 'Full Name must not exceed 120 characters.';
     }
 
-    if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 180) {
-        $errors[] = 'Enter a valid email address.';
+    if ($email === '') {
+        $errors[] = 'Email Address is required.';
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 180) {
+        $errors[] = 'Please enter a valid email address.';
     }
 
-    if (strlen($phone) > 30) {
-        $errors[] = 'Phone number is too long.';
+    if ($phone === '') {
+        $errors[] = 'Phone Number is required.';
+    } elseif (!preg_match('/^\d{10,11}$/', $phone)) {
+        $errors[] = 'Phone Number must contain 10 to 11 digits only (no "-" or spaces).';
     }
 
-    if ($username === '' || strlen($username) > 50) {
-        $errors[] = 'Enter a valid login username.';
+    if ($username === '') {
+        $errors[] = 'Login Username is required.';
+    } elseif (!preg_match('/^[A-Za-z0-9_.-]{3,50}$/', $username)) {
+        $errors[] = 'Login Username must be 3 to 50 characters using letters, numbers, dots, hyphens, or underscores only.';
     }
 
     if (!$errors) {
         try {
-            $pdo->beginTransaction();
-
             // 1. If Admin ID is changing, check if the new ID already exists
             if ($newAdminId !== $id) {
-                $checkStmt = $pdo->prepare("SELECT COUNT(*) FROM admins WHERE admin_id = ?");
+                $checkStmt = $pdo->prepare("SELECT 1 FROM admins WHERE admin_id = ? LIMIT 1");
                 $checkStmt->execute([$newAdminId]);
-                if ($checkStmt->fetchColumn() > 0) {
-                    throw new Exception('The new Admin ID is already taken.');
+                if ($checkStmt->fetchColumn()) {
+                    $errors[] = 'Admin ID "' . $newAdminId . '" is already taken.';
                 }
             }
 
-            // 2. Update admins table (including admin_id if changed)
-            $stmt = $pdo->prepare("
-                UPDATE admins
-                SET admin_id = ?,
-                    admin_name = ?,
-                    admin_email = ?,
-                    admin_phone_number = ?
-                WHERE admin_id = ?
-            ");
-            $stmt->execute([
-                $newAdminId,
-                $name,
-                $email,
-                $phone ?: null,
-                $id
-            ]);
+            // 2. Check duplicate Email on other admins or user accounts
+            if (!$errors) {
+                $chkEmail = $pdo->prepare("
+                    SELECT 1
+                    FROM admins
+                    WHERE admin_email = ? AND admin_id <> ?
+                    LIMIT 1
+                ");
+                $chkEmail->execute([$email, $id]);
+                if ($chkEmail->fetchColumn()) {
+                    $errors[] = 'Email "' . $email . '" is already in use by another administrator.';
+                }
+            }
 
-            // 3. Update user_accounts table
-            $stmtAccount = $pdo->prepare("
-                UPDATE user_accounts
-                SET admin_id = ?,
-                    username = ?,
-                    email = ?
-                WHERE admin_id = ?
-            ");
-            $stmtAccount->execute([
-                $newAdminId,
-                $username,
-                $email,
-                $id
-            ]);
+            if (!$errors) {
+                $chkUserEmail = $pdo->prepare("
+                    SELECT 1
+                    FROM user_accounts
+                    WHERE email = ? AND (admin_id IS NULL OR admin_id <> ?)
+                    LIMIT 1
+                ");
+                $chkUserEmail->execute([$email, $id]);
+                if ($chkUserEmail->fetchColumn()) {
+                    $errors[] = 'Email "' . $email . '" is already registered to another account.';
+                }
+            }
 
-            $pdo->commit();
+            // 3. Check duplicate Username on other user accounts
+            if (!$errors) {
+                $chkUsername = $pdo->prepare("
+                    SELECT 1
+                    FROM user_accounts
+                    WHERE username = ? AND (admin_id IS NULL OR admin_id <> ?)
+                    LIMIT 1
+                ");
+                $chkUsername->execute([$username, $id]);
+                if ($chkUsername->fetchColumn()) {
+                    $errors[] = 'Login Username "' . $username . '" is already taken.';
+                }
+            }
 
-            notice('Administrator updated successfully.');
-            go('admin_management/view_admin.php?id=' . urlencode($newAdminId));
+            if (!$errors) {
+                $pdo->beginTransaction();
 
-        } catch (Exception $e) {
+                // 4. Update admins table (including admin_id if changed)
+                $stmt = $pdo->prepare("
+                    UPDATE admins
+                    SET admin_id = ?,
+                        admin_name = ?,
+                        admin_email = ?,
+                        admin_phone_number = ?
+                    WHERE admin_id = ?
+                ");
+                $stmt->execute([
+                    $newAdminId,
+                    $name,
+                    $email,
+                    $phone,
+                    $id
+                ]);
+
+                // 5. Update user_accounts table
+                $stmtAccount = $pdo->prepare("
+                    UPDATE user_accounts
+                    SET admin_id = ?,
+                        username = ?,
+                        email = ?
+                    WHERE admin_id = ?
+                ");
+                $stmtAccount->execute([
+                    $newAdminId,
+                    $username,
+                    $email,
+                    $id
+                ]);
+
+                $pdo->commit();
+
+                $success = 'Administrator "' . $name . '" (' . $newAdminId . ') updated successfully.';
+                if (function_exists('notice')) {
+                    notice($success);
+                }
+                if (function_exists('am_flash')) {
+                    am_flash($success, 'success');
+                }
+                if (function_exists('go')) {
+                    go('admin_management/view_admin.php?id=' . urlencode($newAdminId));
+                }
+
+                $id = $newAdminId;
+            }
+        } catch (PDOException $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
-            $errors[] = 'Unable to update administrator: ' . $e->getMessage();
+            $errors[] = 'Unable to update administrator due to a database error. Check that the Admin ID, email, or username is unique.';
         }
     }
 
@@ -131,12 +194,25 @@ require __DIR__ . '/../includes/header.php';
         <p style="margin: 4px 0 0 0;">Update administrator profile and login credentials.</p>
     </div>
 
-    <?php foreach ($errors as $error): ?>
-        <p class="error" style="text-align: center; background: rgba(255,107,107,0.1); padding: 12px; border-radius: 8px; margin-bottom: 16px; color: #ff6b6b;"><?= h($error) ?></p>
-    <?php endforeach; ?>
+    <?php if (!empty($errors)): ?>
+        <div role="alert" style="padding: 14px 18px; margin-bottom: 18px; border-radius: 10px; background: rgba(239, 68, 68, 0.14); border: 1px solid #ef4444; color: #fca5a5;">
+            <strong>Please fix the following errors:</strong>
+            <ul style="margin: 8px 0 0 0; padding-left: 20px;">
+                <?php foreach ($errors as $error): ?>
+                    <li><?= h($error) ?></li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+    <?php endif; ?>
+
+    <?php if ($success !== ''): ?>
+        <div role="status" style="padding: 14px 18px; margin-bottom: 18px; border-radius: 10px; background: rgba(16, 185, 129, 0.14); border: 1px solid #10b981; color: #6ee7b7;">
+            <?= h($success) ?>
+        </div>
+    <?php endif; ?>
 
     <section class="panel" style="padding: 28px;">
-    <form method="post">
+    <form method="post" novalidate>
 
         <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
         <input type="hidden" name="original_admin_id" value="<?= h($id) ?>">
@@ -144,7 +220,9 @@ require __DIR__ . '/../includes/header.php';
         <label>Admin ID
             <input type="text" name="admin_id"
                    maxlength="12"
+                   pattern="[A-Za-z0-9_-]{1,12}"
                    value="<?= h($admin['admin_id']) ?>"
+                   placeholder="ADM001"
                    required>
         </label>
 
@@ -152,6 +230,7 @@ require __DIR__ . '/../includes/header.php';
             <input type="text" name="admin_name"
                    maxlength="120"
                    value="<?= h($admin['admin_name']) ?>"
+                   placeholder="Full name"
                    required>
         </label>
 
@@ -159,13 +238,19 @@ require __DIR__ . '/../includes/header.php';
             <input type="email" name="admin_email"
                    maxlength="180"
                    value="<?= h($admin['admin_email']) ?>"
+                   placeholder="admin@example.com"
                    required>
         </label>
 
-        <label>Phone Number
-            <input type="text" name="admin_phone_number"
-                   maxlength="30"
-                   value="<?= h($admin['admin_phone_number']) ?>">
+        <label>Phone Number (10 to 11 digits, no "-")
+            <input type="tel" name="admin_phone_number"
+                   inputmode="numeric"
+                   pattern="\d{10,11}"
+                   minlength="10"
+                   maxlength="11"
+                   value="<?= h($admin['admin_phone_number']) ?>"
+                   placeholder="0123456789"
+                   required>
         </label>
 
         <hr style="border: 0; border-top: 1px solid var(--line); margin: 24px 0;">
@@ -173,7 +258,9 @@ require __DIR__ . '/../includes/header.php';
         <label>Login Username
             <input type="text" name="username"
                    maxlength="50"
+                   pattern="[A-Za-z0-9_.-]{3,50}"
                    value="<?= h($admin['username'] ?? '') ?>"
+                   placeholder="username123"
                    required>
         </label>
 

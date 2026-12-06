@@ -1,4 +1,3 @@
-
 <?php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/role_check.php';
@@ -25,60 +24,114 @@ if (!$staff) {
 }
 
 $errors = [];
+$success = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();
 
-    $name = trim($_POST['staff_name'] ?? '');
-    $email = trim($_POST['staff_email'] ?? '');
-    $phone = trim($_POST['staff_phone_number'] ?? '');
-    $role = trim($_POST['staff_role'] ?? '');
+    $name = trim((string) ($_POST['staff_name'] ?? ''));
+    $email = trim((string) ($_POST['staff_email'] ?? ''));
+    $phone = trim((string) ($_POST['staff_phone_number'] ?? ''));
+    $role = trim((string) ($_POST['staff_role'] ?? ''));
 
-    if ($name === '' || strlen($name) > 120) {
-        $errors[] = 'Enter a valid staff name.';
+    if ($name === '') {
+        $errors[] = 'Full Name is required.';
+    } elseif (strlen($name) > 120) {
+        $errors[] = 'Full Name must not exceed 120 characters.';
     }
 
-    if (
-        $email !== '' &&
-        (!filter_var($email, FILTER_VALIDATE_EMAIL) ||
-        strlen($email) > 180)
-    ) {
-        $errors[] = 'Enter a valid email address.';
+    if ($email === '') {
+        $errors[] = 'Email Address is required.';
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 180) {
+        $errors[] = 'Please enter a valid email address.';
     }
 
-    if (strlen($phone) > 30) {
-        $errors[] = 'Phone number is too long.';
+    if ($phone === '') {
+        $errors[] = 'Phone Number is required.';
+    } elseif (!preg_match('/^\d{10,11}$/', $phone)) {
+        $errors[] = 'Phone Number must contain 10 to 11 digits only (no "-" or spaces).';
     }
 
-    if ($role === '' || strlen($role) > 50) {
-        $errors[] = 'Enter a valid staff role.';
+    if ($role === '') {
+        $errors[] = 'Role / Designation is required.';
+    } elseif (strlen($role) > 50) {
+        $errors[] = 'Role / Designation must not exceed 50 characters.';
     }
 
     if (!$errors) {
         try {
-            $stmt = $pdo->prepare("
-                UPDATE staff
-                SET staff_name = ?,
-                    staff_email = ?,
-                    staff_phone_number = ?,
-                    staff_role = ?
-                WHERE staff_id = ?
+            $chkEmail = $pdo->prepare("
+                SELECT 1
+                FROM staff
+                WHERE staff_email = ? AND staff_id <> ?
+                LIMIT 1
             ");
+            $chkEmail->execute([$email, $id]);
+            if ($chkEmail->fetchColumn()) {
+                $errors[] = 'Email Address "' . $email . '" is already in use by another tutor.';
+            }
 
-            $stmt->execute([
-                $name,
-                $email ?: null,
-                $phone ?: null,
-                $role,
-                $id
-            ]);
+            if (!$errors) {
+                $chkUserEmail = $pdo->prepare("
+                    SELECT 1
+                    FROM user_accounts
+                    WHERE email = ? AND (staff_id IS NULL OR staff_id <> ?)
+                    LIMIT 1
+                ");
+                $chkUserEmail->execute([$email, $id]);
+                if ($chkUserEmail->fetchColumn()) {
+                    $errors[] = 'Email Address "' . $email . '" is already registered to another account.';
+                }
+            }
 
-            notice('Staff member updated successfully.');
+            if (!$errors) {
+                $pdo->beginTransaction();
 
-            go('tutor_management/view_tutor.php?id=' . urlencode($id));
+                $stmt = $pdo->prepare("
+                    UPDATE staff
+                    SET staff_name = ?,
+                        staff_email = ?,
+                        staff_phone_number = ?,
+                        staff_role = ?
+                    WHERE staff_id = ?
+                ");
 
+                $stmt->execute([
+                    $name,
+                    $email,
+                    $phone,
+                    $role,
+                    $id
+                ]);
+
+                $stmtAccount = $pdo->prepare("
+                    UPDATE user_accounts
+                    SET email = ?
+                    WHERE staff_id = ?
+                ");
+                $stmtAccount->execute([
+                    $email,
+                    $id
+                ]);
+
+                $pdo->commit();
+
+                $success = 'Tutor "' . $name . '" (' . $id . ') updated successfully.';
+                if (function_exists('notice')) {
+                    notice($success);
+                }
+                if (function_exists('am_flash')) {
+                    am_flash($success, 'success');
+                }
+                if (function_exists('go')) {
+                    go('tutor_management/view_tutor.php?id=' . urlencode($id));
+                }
+            }
         } catch (PDOException $e) {
-            $errors[] = 'Unable to update staff member. The email may already be in use.';
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $errors[] = 'Unable to update tutor due to a database error. The email may already be in use.';
         }
     }
 
@@ -101,15 +154,26 @@ require __DIR__ . '/../includes/header.php';
         </p>
     </div>
 
-    <?php foreach ($errors as $error): ?>
-        <p class="error">
-            <?= h($error) ?>
-        </p>
-    <?php endforeach; ?>
+    <?php if (!empty($errors)): ?>
+        <div role="alert" style="padding: 14px 18px; margin-bottom: 18px; border-radius: 10px; background: rgba(239, 68, 68, 0.14); border: 1px solid #ef4444; color: #fca5a5;">
+            <strong>Please fix the following errors:</strong>
+            <ul style="margin: 8px 0 0 0; padding-left: 20px;">
+                <?php foreach ($errors as $error): ?>
+                    <li><?= h($error) ?></li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+    <?php endif; ?>
+
+    <?php if ($success !== ''): ?>
+        <div role="status" style="padding: 14px 18px; margin-bottom: 18px; border-radius: 10px; background: rgba(16, 185, 129, 0.14); border: 1px solid #10b981; color: #6ee7b7;">
+            <?= h($success) ?>
+        </div>
+    <?php endif; ?>
 
     <section class="panel">
 
-        <form method="post">
+        <form method="post" novalidate>
 
             <input type="hidden"
                    name="csrf"
@@ -130,6 +194,7 @@ require __DIR__ . '/../includes/header.php';
                        name="staff_name"
                        maxlength="120"
                        value="<?= h($staff['staff_name']) ?>"
+                       placeholder="Enter full name"
                        required>
             </label>
 
@@ -137,14 +202,21 @@ require __DIR__ . '/../includes/header.php';
                 <input type="email"
                        name="staff_email"
                        maxlength="180"
-                       value="<?= h($staff['staff_email']) ?>">
+                       value="<?= h($staff['staff_email']) ?>"
+                       placeholder="e.g. tutor@eduvex.test"
+                       required>
             </label>
 
-            <label>Phone Number
-                <input type="text"
+            <label>Phone Number (10 to 11 digits, no "-")
+                <input type="tel"
                        name="staff_phone_number"
-                       maxlength="30"
-                       value="<?= h($staff['staff_phone_number']) ?>">
+                       inputmode="numeric"
+                       pattern="\d{10,11}"
+                       minlength="10"
+                       maxlength="11"
+                       value="<?= h($staff['staff_phone_number']) ?>"
+                       placeholder="0123456789"
+                       required>
             </label>
 
             <label>Role / Designation
@@ -152,6 +224,7 @@ require __DIR__ . '/../includes/header.php';
                        name="staff_role"
                        maxlength="50"
                        value="<?= h($staff['staff_role']) ?>"
+                       placeholder="e.g. Lecturer, Tutor, Supervisor"
                        required>
             </label>
 

@@ -5,56 +5,61 @@ require_once __DIR__ . '/../includes/role_check.php';
 allow_roles('admin');
 
 $errors = [];
+$success = '';
 
 $rawClasses = $pdo->query("SELECT * FROM classes")->fetchAll(PDO::FETCH_ASSOC);
 $classes = [];
 foreach ($rawClasses as $rc) {
     $classId = $rc['class_id'] ?? array_values($rc)[0];
     $className = $rc['class_name'] ?? $rc['name'] ?? $rc['title'] ?? $rc['class_title'] ?? $rc['description'] ?? array_values($rc)[1] ?? 'Unnamed Class';
-    
+
     $classes[] = [
         'class_id' => $classId,
         'class_name' => $className
     ];
 }
 
+$studentId = trim((string) ($_POST['student_id'] ?? ''));
+$name = trim((string) ($_POST['student_name'] ?? ''));
+$email = trim((string) ($_POST['student_email'] ?? ''));
+$phone = trim((string) ($_POST['student_phone_number'] ?? ''));
+$classId = trim((string) ($_POST['student_class'] ?? ''));
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();
 
-    $studentId = trim($_POST['student_id'] ?? '');
-    $name = trim($_POST['student_name'] ?? '');
-    $email = trim($_POST['student_email'] ?? '');
-    $phone = trim($_POST['student_phone_number'] ?? '');
-    $classId = trim($_POST['student_class'] ?? '');
-
-    if (!preg_match('/^[A-Za-z0-9_-]{1,12}$/', $studentId)) {
-        $errors[] = 'Enter a valid Student ID (maximum 12 characters).';
+    if ($studentId === '') {
+        $errors[] = 'Student ID is required.';
+    } elseif (!preg_match('/^[A-Za-z0-9_-]{1,12}$/', $studentId)) {
+        $errors[] = 'Student ID must be 1 to 12 characters using letters, numbers, hyphens, or underscores only.';
     }
 
-    if ($name === '' || strlen($name) > 120) {
-        $errors[] = 'Enter a valid student name.';
+    if ($name === '') {
+        $errors[] = 'Student Name is required.';
+    } elseif (strlen($name) > 120) {
+        $errors[] = 'Student Name must not exceed 120 characters.';
     }
 
-    if ($email !== '' &&
-        (!filter_var($email, FILTER_VALIDATE_EMAIL) ||
-         strlen($email) > 180)) {
-        $errors[] = 'Enter a valid email address.';
+    if ($email === '') {
+        $errors[] = 'Email is required.';
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 180) {
+        $errors[] = 'Please enter a valid email address.';
     }
 
-    if (strlen($phone) > 30) {
-        $errors[] = 'Phone number is too long.';
+    if ($phone === '') {
+        $errors[] = 'Phone Number is required.';
+    } elseif (!preg_match('/^\d{10,11}$/', $phone)) {
+        $errors[] = 'Phone Number must contain 10 to 11 digits only (no "-" or spaces).';
     }
 
     if ($classId !== '') {
         $validClass = false;
-
         foreach ($classes as $class) {
-            if ($class['class_id'] === $classId) {
+            if ((string) $class['class_id'] === $classId) {
                 $validClass = true;
                 break;
             }
         }
-
         if (!$validClass) {
             $errors[] = 'Selected class is invalid.';
         }
@@ -62,44 +67,73 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$errors) {
         try {
-            $pdo->beginTransaction();
-
-            $stmt = $pdo->prepare("
-                INSERT INTO students
-                (student_id, student_name, student_email,
-                 student_phone_number, student_class)
-                VALUES (?, ?, ?, ?, ?)
-            ");
-
-            $stmt->execute([
-                $studentId,
-                $name,
-                $email ?: null,
-                $phone ?: null,
-                $classId ?: null
-            ]);
-
-            if ($classId !== '') {
-                $stmt = $pdo->prepare("
-                    INSERT INTO student_enrolments
-                    (student_id, class_id)
-                    VALUES (?, ?)
-                ");
-
-                $stmt->execute([$studentId, $classId]);
+            $chkId = $pdo->prepare("SELECT 1 FROM students WHERE student_id = ? LIMIT 1");
+            $chkId->execute([$studentId]);
+            if ($chkId->fetchColumn()) {
+                $errors[] = 'Student ID "' . $studentId . '" already exists.';
             }
 
-            $pdo->commit();
+            if (!$errors) {
+                $chkEmail = $pdo->prepare("SELECT 1 FROM students WHERE student_email = ? LIMIT 1");
+                $chkEmail->execute([$email]);
+                if ($chkEmail->fetchColumn()) {
+                    $errors[] = 'Email "' . $email . '" is already registered to another student.';
+                }
+            }
 
-            notice('Student added successfully.');
-            go('student_management/index.php');
+            if (!$errors) {
+                $pdo->beginTransaction();
 
+                $stmt = $pdo->prepare("
+                    INSERT INTO students
+                    (student_id, student_name, student_email,
+                     student_phone_number, student_class)
+                    VALUES (?, ?, ?, ?, ?)
+                ");
+
+                $stmt->execute([
+                    $studentId,
+                    $name,
+                    $email,
+                    $phone,
+                    $classId ?: null
+                ]);
+
+                if ($classId !== '') {
+                    $stmt = $pdo->prepare("
+                        INSERT INTO student_enrolments
+                        (student_id, class_id)
+                        VALUES (?, ?)
+                    ");
+
+                    $stmt->execute([$studentId, $classId]);
+                }
+
+                $pdo->commit();
+
+                $success = 'Student "' . $name . '" (' . $studentId . ') added successfully.';
+                if (function_exists('notice')) {
+                    notice($success);
+                }
+                if (function_exists('am_flash')) {
+                    am_flash($success, 'success');
+                }
+                if (function_exists('go')) {
+                    go('student_management/index.php');
+                }
+
+                $studentId = '';
+                $name = '';
+                $email = '';
+                $phone = '';
+                $classId = '';
+            }
         } catch (PDOException $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
 
-            $errors[] = 'Unable to add student. Check whether the Student ID or email already exists.';
+            $errors[] = 'Unable to add student due to a database error. Please verify the details and try again.';
         }
     }
 }
@@ -119,39 +153,58 @@ require __DIR__ . '/../includes/header.php';
 </div>
 
 <div style="max-width: 600px; margin: 0 auto;">
-    <?php foreach ($errors as $error): ?>
-        <p class="error" style="text-align: center;"><?= h($error) ?></p>
-    <?php endforeach; ?>
+    <?php if (!empty($errors)): ?>
+        <div role="alert" style="padding: 14px 18px; margin-bottom: 18px; border-radius: 10px; background: rgba(239, 68, 68, 0.14); border: 1px solid #ef4444; color: #fca5a5;">
+            <strong>Please fix the following errors:</strong>
+            <ul style="margin: 8px 0 0 0; padding-left: 20px;">
+                <?php foreach ($errors as $error): ?>
+                    <li><?= h($error) ?></li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+    <?php endif; ?>
+
+    <?php if ($success !== ''): ?>
+        <div role="status" style="padding: 14px 18px; margin-bottom: 18px; border-radius: 10px; background: rgba(16, 185, 129, 0.14); border: 1px solid #10b981; color: #6ee7b7;">
+            <?= h($success) ?>
+        </div>
+    <?php endif; ?>
 
     <section class="panel" style="padding: 28px;">
-    <form method="post">
+    <form method="post" novalidate>
 
         <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
 
         <label>Student ID
             <input type="text" name="student_id"
                    maxlength="12"
-                   value="<?= h($_POST['student_id'] ?? '') ?>"
+                   pattern="[A-Za-z0-9_-]{1,12}"
+                   value="<?= h($studentId) ?>"
                    placeholder="STU011" required>
         </label>
 
         <label>Student Name
             <input type="text" name="student_name"
                    maxlength="120"
-                   value="<?= h($_POST['student_name'] ?? '') ?>"
-                   required>
+                   value="<?= h($name) ?>"
+                   placeholder="Full name" required>
         </label>
 
         <label>Email
             <input type="email" name="student_email"
                    maxlength="180"
-                   value="<?= h($_POST['student_email'] ?? '') ?>">
+                   value="<?= h($email) ?>"
+                   placeholder="student@example.com" required>
         </label>
 
-        <label>Phone Number
-            <input type="text" name="student_phone_number"
-                   maxlength="30"
-                   value="<?= h($_POST['student_phone_number'] ?? '') ?>">
+        <label>Phone Number (10 to 11 digits, no "-")
+            <input type="tel" name="student_phone_number"
+                   inputmode="numeric"
+                   pattern="\d{10,11}"
+                   minlength="10"
+                   maxlength="11"
+                   value="<?= h($phone) ?>"
+                   placeholder="0123456789" required>
         </label>
 
         <label>Assign Class
@@ -160,8 +213,7 @@ require __DIR__ . '/../includes/header.php';
 
                 <?php foreach ($classes as $class): ?>
                     <option value="<?= h($class['class_id']) ?>"
-                        <?= ($_POST['student_class'] ?? '') ===
-                            $class['class_id'] ? 'selected' : '' ?>>
+                        <?= $classId === (string) $class['class_id'] ? 'selected' : '' ?>>
                         <?= h($class['class_name']) ?>
                     </option>
                 <?php endforeach; ?>

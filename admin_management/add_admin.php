@@ -1,4 +1,3 @@
-
 <?php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/role_check.php';
@@ -6,45 +5,58 @@ require_once __DIR__ . '/../includes/role_check.php';
 allow_roles('admin');
 
 $errors = [];
+$success = '';
+
+$adminId = trim((string) ($_POST['admin_id'] ?? ''));
+$name = trim((string) ($_POST['admin_name'] ?? ''));
+$email = trim((string) ($_POST['admin_email'] ?? ''));
+$phone = trim((string) ($_POST['admin_phone'] ?? ''));
+$username = trim((string) ($_POST['username'] ?? ''));
+$password = (string) ($_POST['password'] ?? '');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();
 
-    $adminId = trim($_POST['admin_id'] ?? '');
-    $name = trim($_POST['admin_name'] ?? '');
-    $email = trim($_POST['admin_email'] ?? '');
-    $phone = trim($_POST['admin_phone'] ?? '');
-    $username = trim($_POST['username'] ?? '');
-    $password = $_POST['password'] ?? '';
-
     // Validate Admin ID
-    if (!preg_match('/^[A-Za-z0-9_-]{1,12}$/', $adminId)) {
-        $errors[] = 'Enter a valid Admin ID (maximum 12 characters, alphanumeric/underscores).';
+    if ($adminId === '') {
+        $errors[] = 'Admin ID is required.';
+    } elseif (!preg_match('/^[A-Za-z0-9_-]{1,12}$/', $adminId)) {
+        $errors[] = 'Admin ID must be 1 to 12 characters using letters, numbers, hyphens, or underscores only.';
     }
 
     // Validate Full Name
-    if ($name === '' || strlen($name) > 120) {
-        $errors[] = 'Enter a valid administrator name.';
+    if ($name === '') {
+        $errors[] = 'Full Name is required.';
+    } elseif (strlen($name) > 120) {
+        $errors[] = 'Full Name must not exceed 120 characters.';
     }
 
     // Validate Email
-    if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 180) {
-        $errors[] = 'Enter a valid email address.';
+    if ($email === '') {
+        $errors[] = 'Email Address is required.';
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 180) {
+        $errors[] = 'Please enter a valid email address.';
     }
 
-    // Validate Phone Number
-    if (strlen($phone) > 30) {
-        $errors[] = 'Phone number is too long.';
+    // Validate Phone Number (10 to 11 digits only, no "-")
+    if ($phone === '') {
+        $errors[] = 'Phone Number is required.';
+    } elseif (!preg_match('/^\d{10,11}$/', $phone)) {
+        $errors[] = 'Phone Number must contain 10 to 11 digits only (no "-" or spaces).';
     }
 
     // Validate Username
-    if ($username === '' || strlen($username) > 50) {
-        $errors[] = 'Enter a valid login username.';
+    if ($username === '') {
+        $errors[] = 'Login Username is required.';
+    } elseif (!preg_match('/^[A-Za-z0-9_.-]{3,50}$/', $username)) {
+        $errors[] = 'Login Username must be 3 to 50 characters using letters, numbers, dots, hyphens, or underscores only.';
     }
 
     // Password validation
     // Minimum 12 characters, 1 uppercase letter, 1 special character
-    if (strlen($password) < 12) {
+    if ($password === '') {
+        $errors[] = 'Login Password is required.';
+    } elseif (strlen($password) < 12) {
         $errors[] = 'Password must contain at least 12 characters.';
     } elseif (!preg_match('/[A-Z]/', $password)) {
         $errors[] = 'Password must contain at least one capital letter.';
@@ -55,61 +67,102 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Insert data if there are no validation errors
     if (!$errors) {
         try {
-            $pdo->beginTransaction();
-
-            // 1. Insert into admins table
-            $stmt = $pdo->prepare("
-                INSERT INTO admins (
-                    admin_id,
-                    admin_name,
-                    admin_email,
-                    admin_phone_number
-                )
-                VALUES (?, ?, ?, ?)
+            // Check duplicate Admin ID or Email in admins table
+            $chkAdmin = $pdo->prepare("
+                SELECT 1
+                FROM admins
+                WHERE admin_id = ? OR admin_email = ?
+                LIMIT 1
             ");
+            $chkAdmin->execute([$adminId, $email]);
+            if ($chkAdmin->fetchColumn()) {
+                $errors[] = 'Admin ID "' . $adminId . '" or Email "' . $email . '" already exists.';
+            }
 
-            $stmt->execute([
-                $adminId,
-                $name,
-                $email,
-                $phone ?: null
-            ]);
+            // Check duplicate Username or Email in user_accounts table
+            if (!$errors) {
+                $chkUser = $pdo->prepare("
+                    SELECT 1
+                    FROM user_accounts
+                    WHERE username = ? OR email = ?
+                    LIMIT 1
+                ");
+                $chkUser->execute([$username, $email]);
+                if ($chkUser->fetchColumn()) {
+                    $errors[] = 'Login Username "' . $username . '" or Email "' . $email . '" is already registered.';
+                }
+            }
 
-            // 2. Hash password
-            $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+            if (!$errors) {
+                $pdo->beginTransaction();
 
-            // 3. Insert into user_accounts table
-            $stmtAccount = $pdo->prepare("
-                INSERT INTO user_accounts (
-                    admin_id,
-                    username,
-                    email,
-                    password_hash,
-                    role
-                )
-                VALUES (?, ?, ?, ?, 'admin')
-            ");
+                // 1. Insert into admins table
+                $stmt = $pdo->prepare("
+                    INSERT INTO admins (
+                        admin_id,
+                        admin_name,
+                        admin_email,
+                        admin_phone_number
+                    )
+                    VALUES (?, ?, ?, ?)
+                ");
 
-            $stmtAccount->execute([
-                $adminId,
-                $username,
-                $email,
-                $passwordHash
-            ]);
+                $stmt->execute([
+                    $adminId,
+                    $name,
+                    $email,
+                    $phone
+                ]);
 
-            // 4. Commit transaction
-            $pdo->commit();
+                // 2. Hash password
+                $passwordHash = password_hash($password, PASSWORD_DEFAULT);
 
-            notice('New administrator account created successfully.');
-            go('admin_management/index.php');
+                // 3. Insert into user_accounts table
+                $stmtAccount = $pdo->prepare("
+                    INSERT INTO user_accounts (
+                        admin_id,
+                        username,
+                        email,
+                        password_hash,
+                        role
+                    )
+                    VALUES (?, ?, ?, ?, 'admin')
+                ");
 
+                $stmtAccount->execute([
+                    $adminId,
+                    $username,
+                    $email,
+                    $passwordHash
+                ]);
+
+                // 4. Commit transaction
+                $pdo->commit();
+
+                $success = 'New administrator account "' . $name . '" (' . $adminId . ') created successfully.';
+                if (function_exists('notice')) {
+                    notice($success);
+                }
+                if (function_exists('am_flash')) {
+                    am_flash($success, 'success');
+                }
+                if (function_exists('go')) {
+                    go('admin_management/index.php');
+                }
+
+                $adminId = '';
+                $name = '';
+                $email = '';
+                $phone = '';
+                $username = '';
+                $password = '';
+            }
         } catch (PDOException $e) {
-
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
 
-            $errors[] = 'Unable to create admin. The Admin ID, email, or username may already exist in the system.';
+            $errors[] = 'Unable to create admin due to a database error. Please check that the Admin ID, email, or username is unique.';
         }
     }
 }
@@ -135,15 +188,26 @@ require __DIR__ . '/../includes/header.php';
 
 <div style="max-width: 600px; margin: 0 auto;">
 
-    <?php foreach ($errors as $error): ?>
-        <p class="error" style="text-align: center; background: rgba(255,107,107,0.1); padding: 10px; border-radius: 8px; margin-bottom: 16px;">
-            <?= h($error) ?>
-        </p>
-    <?php endforeach; ?>
+    <?php if (!empty($errors)): ?>
+        <div role="alert" style="padding: 14px 18px; margin-bottom: 18px; border-radius: 10px; background: rgba(239, 68, 68, 0.14); border: 1px solid #ef4444; color: #fca5a5;">
+            <strong>Please fix the following errors:</strong>
+            <ul style="margin: 8px 0 0 0; padding-left: 20px;">
+                <?php foreach ($errors as $error): ?>
+                    <li><?= h($error) ?></li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+    <?php endif; ?>
+
+    <?php if ($success !== ''): ?>
+        <div role="status" style="padding: 14px 18px; margin-bottom: 18px; border-radius: 10px; background: rgba(16, 185, 129, 0.14); border: 1px solid #10b981; color: #6ee7b7;">
+            <?= h($success) ?>
+        </div>
+    <?php endif; ?>
 
     <section class="panel" style="padding: 28px;">
 
-        <form method="post">
+        <form method="post" novalidate>
 
             <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
 
@@ -152,7 +216,8 @@ require __DIR__ . '/../includes/header.php';
                     type="text"
                     name="admin_id"
                     maxlength="12"
-                    value="<?= h($_POST['admin_id'] ?? '') ?>"
+                    pattern="[A-Za-z0-9_-]{1,12}"
+                    value="<?= h($adminId) ?>"
                     placeholder="ADM011"
                     required
                 >
@@ -163,7 +228,8 @@ require __DIR__ . '/../includes/header.php';
                     type="text"
                     name="admin_name"
                     maxlength="120"
-                    value="<?= h($_POST['admin_name'] ?? '') ?>"
+                    value="<?= h($name) ?>"
+                    placeholder="Full name"
                     required
                 >
             </label>
@@ -173,17 +239,23 @@ require __DIR__ . '/../includes/header.php';
                     type="email"
                     name="admin_email"
                     maxlength="180"
-                    value="<?= h($_POST['admin_email'] ?? '') ?>"
+                    value="<?= h($email) ?>"
+                    placeholder="admin@example.com"
                     required
                 >
             </label>
 
-            <label>Phone Number
+            <label>Phone Number (10 to 11 digits, no "-")
                 <input
-                    type="text"
+                    type="tel"
                     name="admin_phone"
-                    maxlength="30"
-                    value="<?= h($_POST['admin_phone'] ?? '') ?>"
+                    inputmode="numeric"
+                    pattern="\d{10,11}"
+                    minlength="10"
+                    maxlength="11"
+                    value="<?= h($phone) ?>"
+                    placeholder="0123456789"
+                    required
                 >
             </label>
 
@@ -194,7 +266,8 @@ require __DIR__ . '/../includes/header.php';
                     type="text"
                     name="username"
                     maxlength="50"
-                    value="<?= h($_POST['username'] ?? '') ?>"
+                    pattern="[A-Za-z0-9_.-]{3,50}"
+                    value="<?= h($username) ?>"
                     placeholder="username123"
                     required
                 >
@@ -204,6 +277,7 @@ require __DIR__ . '/../includes/header.php';
                 <input
                     type="password"
                     name="password"
+                    minlength="12"
                     placeholder="Minimum 12 chars, 1 capital, 1 special character"
                     required
                 >

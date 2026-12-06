@@ -1,4 +1,3 @@
-
 <?php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/role_check.php';
@@ -6,6 +5,7 @@ require_once __DIR__ . '/../includes/role_check.php';
 allow_roles('admin');
 
 $errors = [];
+$success = '';
 
 // Fetch staff/tutors for class teacher assignment
 $tutors = $pdo->query("
@@ -21,47 +21,59 @@ $students = $pdo->query("
     ORDER BY student_name
 ")->fetchAll(PDO::FETCH_ASSOC);
 
+$id = trim((string) ($_POST['class_id'] ?? ''));
+$grade = trim((string) ($_POST['grade_level'] ?? ''));
+$group = trim((string) ($_POST['class_group'] ?? ''));
+$yearRaw = trim((string) ($_POST['academic_year'] ?? date('Y')));
+$year = filter_var($yearRaw, FILTER_VALIDATE_INT) !== false ? (int) $yearRaw : 0;
+$classTeacherId = trim((string) ($_POST['class_teacher_id'] ?? ''));
+$selectedStudents = $_POST['students'] ?? [];
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();
 
-    $id = trim($_POST['class_id'] ?? '');
-    $grade = trim($_POST['grade_level'] ?? '');
-    $group = trim($_POST['class_group'] ?? '');
-    $year = (int)($_POST['academic_year'] ?? 0);
-    $classTeacherId = trim($_POST['class_teacher_id'] ?? '') ?: null;
-    $selectedStudents = $_POST['students'] ?? [];
-
     // Validate Class ID
-    if (!preg_match('/^[A-Za-z0-9_-]{1,12}$/', $id)) {
-        $errors[] = 'Invalid Class ID.';
+    if ($id === '') {
+        $errors[] = 'Class ID is required.';
+    } elseif (!preg_match('/^[A-Za-z0-9_-]{1,12}$/', $id)) {
+        $errors[] = 'Class ID must be 1 to 12 characters using letters, numbers, hyphens, or underscores only.';
     }
 
     // Validate Grade Level
-    if ($grade === '' || strlen($grade) > 60) {
-        $errors[] = 'Enter a valid grade level.';
+    if ($grade === '') {
+        $errors[] = 'Grade Level is required.';
+    } elseif (strlen($grade) > 60) {
+        $errors[] = 'Grade Level must not exceed 60 characters.';
     }
 
     // Validate Group
-    if (strlen($group) > 30) {
-        $errors[] = 'Group name is too long.';
+    if ($group === '') {
+        $errors[] = 'Group is required.';
+    } elseif (!preg_match('/^[A-Za-z0-9_-]{1,30}$/', $group)) {
+        $errors[] = 'Group must be 1 to 30 characters using letters, numbers, hyphens, or underscores only.';
     }
 
     // Validate Academic Year
-    if ($year < 2000 || $year > 2100) {
-        $errors[] = 'Enter a valid academic year.';
+    if ($yearRaw === '') {
+        $errors[] = 'Academic Year is required.';
+    } elseif ($year < 2000 || $year > 2100) {
+        $errors[] = 'Academic Year must be a valid year between 2000 and 2100.';
     }
 
     // Validate selected tutor
-    if ($classTeacherId !== null) {
+    if ($classTeacherId === '') {
+        $errors[] = 'Class Tutor / Teacher is required.';
+    } else {
         $tutorStmt = $pdo->prepare("
-            SELECT COUNT(*)
+            SELECT 1
             FROM staff
             WHERE staff_id = ?
+            LIMIT 1
         ");
         $tutorStmt->execute([$classTeacherId]);
 
         if (!$tutorStmt->fetchColumn()) {
-            $errors[] = 'Selected tutor does not exist.';
+            $errors[] = 'Selected tutor "' . $classTeacherId . '" does not exist.';
         }
     }
 
@@ -70,8 +82,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $selectedStudents = [];
         $errors[] = 'Invalid student selection.';
     } else {
-        $selectedStudents = array_unique(
-            array_filter($selectedStudents, 'is_string')
+        $selectedStudents = array_values(
+            array_unique(
+                array_filter($selectedStudents, 'is_string')
+            )
         );
 
         if (!empty($selectedStudents)) {
@@ -86,7 +100,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 WHERE student_id IN ($placeholders)
             ");
 
-            $studentStmt->execute(array_values($selectedStudents));
+            $studentStmt->execute($selectedStudents);
 
             $validStudentIds = $studentStmt->fetchAll(PDO::FETCH_COLUMN);
 
@@ -101,53 +115,81 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Insert class and enroll students
     if (!$errors) {
         try {
-            $pdo->beginTransaction();
-
-            // Insert new class
-            $stmt = $pdo->prepare("
-                INSERT INTO classes
-                (
-                    class_id,
-                    grade_level,
-                    section,
-                    academic_year,
-                    class_teacher_id
-                )
-                VALUES (?, ?, ?, ?, ?)
+            $chkClass = $pdo->prepare("
+                SELECT 1
+                FROM classes
+                WHERE class_id = ?
+                LIMIT 1
             ");
-
-            $stmt->execute([
-                $id,
-                $grade,
-                $group ?: null,
-                $year,
-                $classTeacherId
-            ]);
-
-            // Enroll selected students
-            if (!empty($selectedStudents)) {
-                $enrolStmt = $pdo->prepare("
-                    INSERT INTO student_enrolments
-                    (student_id, class_id)
-                    VALUES (?, ?)
-                ");
-
-                foreach ($selectedStudents as $stuId) {
-                    $enrolStmt->execute([$stuId, $id]);
-                }
+            $chkClass->execute([$id]);
+            if ($chkClass->fetchColumn()) {
+                $errors[] = 'Class ID "' . $id . '" already exists.';
             }
 
-            $pdo->commit();
+            if (!$errors) {
+                $pdo->beginTransaction();
 
-            notice('Class added successfully with assigned tutor and students.');
-            go('class_management/index.php');
+                // Insert new class
+                $stmt = $pdo->prepare("
+                    INSERT INTO classes
+                    (
+                        class_id,
+                        grade_level,
+                        section,
+                        academic_year,
+                        class_teacher_id
+                    )
+                    VALUES (?, ?, ?, ?, ?)
+                ");
 
+                $stmt->execute([
+                    $id,
+                    $grade,
+                    $group,
+                    $year,
+                    $classTeacherId
+                ]);
+
+                // Enroll selected students
+                if (!empty($selectedStudents)) {
+                    $enrolStmt = $pdo->prepare("
+                        INSERT INTO student_enrolments
+                        (student_id, class_id)
+                        VALUES (?, ?)
+                    ");
+
+                    foreach ($selectedStudents as $stuId) {
+                        $enrolStmt->execute([$stuId, $id]);
+                    }
+                }
+
+                $pdo->commit();
+
+                $success = 'Tuition class "' . $id . '" (' . $grade . ' - ' . $group . ') added successfully.';
+                if (function_exists('notice')) {
+                    notice($success);
+                }
+                if (function_exists('am_flash')) {
+                    am_flash($success, 'success');
+                }
+                if (function_exists('go')) {
+                    go('class_management/index.php');
+                }
+
+                $id = '';
+                $grade = '';
+                $group = '';
+                $yearRaw = date('Y');
+                $year = (int) $yearRaw;
+                $classTeacherId = '';
+                $selectedStudents = [];
+            }
         } catch (PDOException $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
 
-            $errors[] = 'Unable to add class. The Class ID may already exist or the selected data is invalid.';
+            $errors[] = 'Database error: ' . $e->getMessage();
         }
     }
 }
@@ -167,21 +209,27 @@ require __DIR__ . '/../includes/header.php';
     </div>
 
     <!-- Display Errors -->
-    <?php foreach ($errors as $error): ?>
-        <p class="error"
-           style="text-align: center;
-                  background: rgba(255,107,107,0.1);
-                  padding: 12px;
-                  border-radius: 8px;
-                  margin-bottom: 16px;
-                  color: #ff6b6b;">
-            <?= h($error) ?>
-        </p>
-    <?php endforeach; ?>
+    <?php if (!empty($errors)): ?>
+        <div role="alert" style="padding: 14px 18px; margin-bottom: 18px; border-radius: 10px; background: rgba(239, 68, 68, 0.14); border: 1px solid #ef4444; color: #fca5a5;">
+            <strong>Please fix the following errors:</strong>
+            <ul style="margin: 8px 0 0 0; padding-left: 20px;">
+                <?php foreach ($errors as $error): ?>
+                    <li><?= h($error) ?></li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+    <?php endif; ?>
+
+    <!-- Display Success -->
+    <?php if ($success !== ''): ?>
+        <div role="status" style="padding: 14px 18px; margin-bottom: 18px; border-radius: 10px; background: rgba(16, 185, 129, 0.14); border: 1px solid #10b981; color: #6ee7b7;">
+            <?= h($success) ?>
+        </div>
+    <?php endif; ?>
 
     <section class="panel" style="padding: 28px;">
 
-        <form method="post">
+        <form method="post" novalidate>
 
             <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
 
@@ -193,8 +241,9 @@ require __DIR__ . '/../includes/header.php';
                     type="text"
                     name="class_id"
                     maxlength="12"
+                    pattern="[A-Za-z0-9_-]{1,12}"
                     placeholder="CLS011"
-                    value="<?= h($_POST['class_id'] ?? '') ?>"
+                    value="<?= h($id) ?>"
                     required
                 >
             </label>
@@ -208,7 +257,7 @@ require __DIR__ . '/../includes/header.php';
                     name="grade_level"
                     maxlength="60"
                     placeholder="Form 4"
-                    value="<?= h($_POST['grade_level'] ?? '') ?>"
+                    value="<?= h($grade) ?>"
                     required
                 >
             </label>
@@ -221,8 +270,10 @@ require __DIR__ . '/../includes/header.php';
                     type="text"
                     name="class_group"
                     maxlength="30"
+                    pattern="[A-Za-z0-9_-]{1,30}"
                     placeholder="A"
-                    value="<?= h($_POST['class_group'] ?? '') ?>"
+                    value="<?= h($group) ?>"
+                    required
                 >
             </label>
 
@@ -235,7 +286,7 @@ require __DIR__ . '/../includes/header.php';
                     name="academic_year"
                     min="2000"
                     max="2100"
-                    value="<?= h($_POST['academic_year'] ?? date('Y')) ?>"
+                    value="<?= h($yearRaw) ?>"
                     required
                 >
             </label>
@@ -248,8 +299,9 @@ require __DIR__ . '/../includes/header.php';
                     type="text"
                     name="class_teacher_id"
                     list="tutors_list"
-                    placeholder="Search or select tutor..."
-                    value="<?= h($_POST['class_teacher_id'] ?? '') ?>"
+                    placeholder="Search or select tutor ID (e.g. STF001)"
+                    value="<?= h($classTeacherId) ?>"
+                    required
                 >
 
                 <datalist id="tutors_list">
@@ -324,7 +376,7 @@ require __DIR__ . '/../includes/header.php';
                                 value="<?= h($s['student_id']) ?>"
                                 <?= in_array(
                                     $s['student_id'],
-                                    $_POST['students'] ?? [],
+                                    $selectedStudents,
                                     true
                                 ) ? 'checked' : '' ?>
                             >

@@ -11,22 +11,33 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 att_check_csrf();
 
-// Retrieve the correct student_id string (e.g. STU002) for this user account
-$studentId = att_student_id();
-if (empty($studentId)) {
+// Retrieve and validate the student_id string (e.g. STU002) for this user account
+$studentId = trim((string) (att_student_id() ?? ''));
+if ($studentId === '') {
     $stmtAcc = $pdo->prepare("SELECT student_id FROM user_accounts WHERE user_id = ? LIMIT 1");
     $stmtAcc->execute([att_user_id()]);
-    $studentId = (string) ($stmtAcc->fetchColumn() ?: '');
+    $studentId = trim((string) ($stmtAcc->fetchColumn() ?: ''));
 }
 
-$code = $_POST['attendance_code'] ?? '';
+$rawCode = $_POST['attendance_code'] ?? '';
+$code = is_string($rawCode) ? trim($rawCode) : '';
 
 try {
-
-    if (!is_string($code) ||
-        !preg_match('/^[0-9]{6}$/D', $code)) {
+    if ($studentId === '' || !preg_match('/^[A-Za-z0-9_-]{1,12}$/', $studentId)) {
         throw new RuntimeException(
-            'Please enter a valid six-digit code.'
+            'Unable to verify your Student ID. Please log in again or contact support.'
+        );
+    }
+
+    if ($code === '') {
+        throw new RuntimeException(
+            'Please enter the 6-digit attendance code.'
+        );
+    }
+
+    if (!preg_match('/^[0-9]{6}$/D', $code)) {
+        throw new RuntimeException(
+            'Attendance code must be 6 digits only (numbers 0-9).'
         );
     }
 
@@ -43,7 +54,7 @@ try {
 
     if ((int) $stmt->fetchColumn() >= 5) {
         throw new RuntimeException(
-            'Too many attempts. Please try again later.'
+            'Too many attendance attempts. Please wait 15 minutes and try again.'
         );
     }
 
@@ -68,7 +79,7 @@ try {
 
     if (!$session) {
         throw new RuntimeException(
-            'Incorrect attendance code or session is not open.'
+            'Invalid or expired attendance code, or the session is not currently open.'
         );
     }
 
@@ -83,13 +94,13 @@ try {
 
     if (!$studentSessionCheck) {
         throw new RuntimeException(
-            'You are not enrolled in this class.'
+            'You are not enrolled in class "' . $session['class_id'] . '".'
         );
     }
 
     if (!att_within_window($session)) {
         throw new RuntimeException(
-            'Attendance submission window has expired.'
+            'Attendance submission window has closed for this session.'
         );
     }
 
@@ -123,7 +134,7 @@ try {
     $pdo->commit();
 
     att_message(
-        'Attendance marked successfully!',
+        'Attendance marked as Present for class "' . $classId . '" (' . $date . ').',
         'success'
     );
 
@@ -138,7 +149,7 @@ try {
     att_message(
         $e instanceof RuntimeException
             ? $e->getMessage()
-            : 'Unable to mark attendance.',
+            : 'Unable to mark attendance due to a database error.',
         'error'
     );
 }

@@ -50,6 +50,17 @@ $days = [
 ];
 
 $errors = [];
+$success = '';
+
+$id = trim((string) ($_POST['schedule_id'] ?? ''));
+$classId = trim((string) ($_POST['class_id'] ?? ''));
+$subjectId = trim((string) ($_POST['subject_id'] ?? ''));
+$staffId = trim((string) ($_POST['assigned_staff_id'] ?? ''));
+$day = trim((string) ($_POST['day_of_week'] ?? 'Monday'));
+$start = trim((string) ($_POST['start_time'] ?? ''));
+$end = trim((string) ($_POST['end_time'] ?? ''));
+$room = trim((string) ($_POST['room_number'] ?? ''));
+$type = trim((string) ($_POST['room_type'] ?? ''));
 
 // =====================================================
 // HANDLE FORM SUBMISSION
@@ -59,29 +70,71 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     check_csrf();
 
-    $id = trim($_POST['schedule_id'] ?? '');
-    $classId = trim($_POST['class_id'] ?? '');
-    $subjectId = trim($_POST['subject_id'] ?? '');
-    $staffId = trim($_POST['assigned_staff_id'] ?? '');
-    $day = trim($_POST['day_of_week'] ?? '');
-    $start = trim($_POST['start_time'] ?? '');
-    $end = trim($_POST['end_time'] ?? '');
-    $room = trim($_POST['room_number'] ?? '');
-    $type = trim($_POST['room_type'] ?? '');
-
     // =================================================
     // VALIDATE SCHEDULE ID
     // =================================================
 
-    if (!preg_match('/^[A-Za-z0-9_-]{1,12}$/', $id)) {
-        $errors[] = 'Invalid Schedule ID.';
+    if ($id === '') {
+        $errors[] = 'Schedule ID is required.';
+    } elseif (!preg_match('/^[A-Za-z0-9_-]{1,12}$/', $id)) {
+        $errors[] = 'Schedule ID must be 1 to 12 characters using letters, numbers, hyphens, or underscores only.';
+    }
+
+    // =================================================
+    // VALIDATE CLASS
+    // =================================================
+
+    if ($classId === '') {
+        $errors[] = 'Class is required.';
+    } elseif (
+        !in_array(
+            $classId,
+            array_column($classes, 'class_id'),
+            true
+        )
+    ) {
+        $errors[] = 'Invalid class selected.';
+    }
+
+    // =================================================
+    // VALIDATE SUBJECT
+    // =================================================
+
+    if ($subjectId === '') {
+        $errors[] = 'Subject is required.';
+    } elseif (
+        !in_array(
+            $subjectId,
+            array_column($subjects, 'subject_id'),
+            true
+        )
+    ) {
+        $errors[] = 'Invalid subject selected.';
+    }
+
+    // =================================================
+    // VALIDATE TUTOR
+    // =================================================
+
+    if ($staffId === '') {
+        $errors[] = 'Assigned Tutor is required.';
+    } elseif (
+        !in_array(
+            $staffId,
+            array_column($staff, 'staff_id'),
+            true
+        )
+    ) {
+        $errors[] = 'Invalid tutor selected.';
     }
 
     // =================================================
     // VALIDATE DAY
     // =================================================
 
-    if (!in_array($day, $days, true)) {
+    if ($day === '') {
+        $errors[] = 'Day is required.';
+    } elseif (!in_array($day, $days, true)) {
         $errors[] = 'Invalid day selected.';
     }
 
@@ -105,66 +158,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                $minute <= 59;
     };
 
-    if (
-        !$validTime($start) ||
-        !$validTime($end) ||
-        $start >= $end
-    ) {
-        $errors[] = 'Enter valid start and end times.';
+    if ($start === '') {
+        $errors[] = 'Start Time is required.';
+    } elseif (!$validTime($start)) {
+        $errors[] = 'Enter a valid Start Time.';
+    }
+
+    if ($end === '') {
+        $errors[] = 'End Time is required.';
+    } elseif (!$validTime($end)) {
+        $errors[] = 'Enter a valid End Time.';
+    }
+
+    if ($validTime($start) && $validTime($end) && $start >= $end) {
+        $errors[] = 'End Time must be later than Start Time.';
     }
 
     // =================================================
     // VALIDATE ROOM
     // =================================================
 
-    if (
-        strlen($room) > 50 ||
-        strlen($type) > 60
-    ) {
-        $errors[] = 'Room information is too long.';
+    if ($room === '') {
+        $errors[] = 'Room Number is required.';
+    } elseif (strlen($room) > 50) {
+        $errors[] = 'Room Number must not exceed 50 characters.';
+    } elseif (!preg_match('/^[A-Za-z0-9 _-]+$/', $room)) {
+        $errors[] = 'Room Number can only contain letters, numbers, spaces, hyphens, or underscores.';
     }
 
-    // =================================================
-    // VALIDATE CLASS
-    // =================================================
-
-    if (
-        !in_array(
-            $classId,
-            array_column($classes, 'class_id'),
-            true
-        )
-    ) {
-        $errors[] = 'Invalid class selected.';
-    }
-
-    // =================================================
-    // VALIDATE SUBJECT
-    // =================================================
-
-    if (
-        !in_array(
-            $subjectId,
-            array_column($subjects, 'subject_id'),
-            true
-        )
-    ) {
-        $errors[] = 'Invalid subject selected.';
-    }
-
-    // =================================================
-    // VALIDATE TUTOR
-    // =================================================
-
-    if (
-        $staffId !== '' &&
-        !in_array(
-            $staffId,
-            array_column($staff, 'staff_id'),
-            true
-        )
-    ) {
-        $errors[] = 'Invalid tutor selected.';
+    if ($type === '') {
+        $errors[] = 'Room Type is required.';
+    } elseif (strlen($type) > 60) {
+        $errors[] = 'Room Type must not exceed 60 characters.';
+    } elseif (!preg_match('/^[A-Za-z ]+$/', $type)) {
+        $errors[] = 'Room Type can only contain alphabet letters.';
     }
 
     // =================================================
@@ -174,15 +201,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$errors) {
 
         $stmt = $pdo->prepare("
-            SELECT COUNT(*)
+            SELECT 1
             FROM timetable_schedules
             WHERE schedule_id = ?
+            LIMIT 1
         ");
 
         $stmt->execute([$id]);
 
-        if ((int) $stmt->fetchColumn() > 0) {
-            $errors[] = 'Schedule ID already exists.';
+        if ($stmt->fetchColumn()) {
+            $errors[] = 'Schedule ID "' . $id . '" already exists.';
         }
     }
 
@@ -193,22 +221,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$errors) {
 
         $stmt = $pdo->prepare("
-            SELECT COUNT(*)
+            SELECT 1
             FROM timetable_schedules
             WHERE day_of_week = ?
               AND start_time < ?
               AND end_time > ?
               AND (
                   class_id = ?
-                  OR (
-                      assigned_staff_id = ?
-                      AND ? <> ''
-                  )
-                  OR (
-                      room_number = ?
-                      AND ? <> ''
-                  )
+                  OR assigned_staff_id = ?
+                  OR room_number = ?
               )
+            LIMIT 1
         ");
 
         $stmt->execute([
@@ -217,14 +240,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $start,
             $classId,
             $staffId,
-            $staffId,
-            $room,
             $room
         ]);
 
-        if ((int) $stmt->fetchColumn() > 0) {
+        if ($stmt->fetchColumn()) {
             $errors[] =
-                'Schedule conflicts with another class, tutor or room.';
+                'Schedule conflicts with another class, tutor, or room.';
         }
     }
 
@@ -235,6 +256,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$errors) {
 
         try {
+
+            $pdo->beginTransaction();
 
             $stmt = $pdo->prepare("
                 INSERT INTO timetable_schedules
@@ -256,22 +279,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $id,
                 $classId,
                 $subjectId,
-                $staffId !== '' ? $staffId : null,
+                $staffId,
                 $day,
                 $start,
                 $end,
-                $room !== '' ? $room : null,
-                $type !== '' ? $type : null
+                $room,
+                $type
             ]);
 
-            notice('Timetable schedule added successfully.');
+            $pdo->commit();
 
-            go('class_management/timetable.php');
+            $success = 'Timetable schedule "' . $id . '" added successfully.';
+            if (function_exists('notice')) {
+                notice($success);
+            }
+            if (function_exists('am_flash')) {
+                am_flash($success, 'success');
+            }
+            if (function_exists('go')) {
+                go('class_management/timetable.php');
+            }
+
+            $id = '';
+            $classId = '';
+            $subjectId = '';
+            $staffId = '';
+            $day = 'Monday';
+            $start = '';
+            $end = '';
+            $room = '';
+            $type = '';
 
         } catch (PDOException $e) {
 
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+
             $errors[] =
-                'Unable to save schedule. Please check the information.';
+                'Database error: ' . $e->getMessage();
         }
     }
 }
@@ -287,15 +333,26 @@ require __DIR__ . '/../includes/header.php';
 </div>
 
 <div class="edit-page-container">
-    <?php foreach ($errors as $error): ?>
-        <p class="error" style="text-align: center; background: rgba(255,107,107,0.1); padding: 12px; border-radius: 8px; margin-bottom: 16px; color: #ff6b6b;">
-            <?= h($error) ?>
-        </p>
-    <?php endforeach; ?>
+    <?php if (!empty($errors)): ?>
+        <div role="alert" style="padding: 14px 18px; margin-bottom: 18px; border-radius: 10px; background: rgba(239, 68, 68, 0.14); border: 1px solid #ef4444; color: #fca5a5;">
+            <strong>Please fix the following errors:</strong>
+            <ul style="margin: 8px 0 0 0; padding-left: 20px;">
+                <?php foreach ($errors as $error): ?>
+                    <li><?= h($error) ?></li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+    <?php endif; ?>
+
+    <?php if ($success !== ''): ?>
+        <div role="status" style="padding: 14px 18px; margin-bottom: 18px; border-radius: 10px; background: rgba(16, 185, 129, 0.14); border: 1px solid #10b981; color: #6ee7b7;">
+            <?= h($success) ?>
+        </div>
+    <?php endif; ?>
 
     <section class="panel">
 
-        <form method="post">
+        <form method="post" novalidate>
 
             <input
                 type="hidden"
@@ -310,8 +367,9 @@ require __DIR__ . '/../includes/header.php';
                     type="text"
                     name="schedule_id"
                     maxlength="12"
+                    pattern="[A-Za-z0-9_-]{1,12}"
                     placeholder="SCH011"
-                    value="<?= h($_POST['schedule_id'] ?? '') ?>"
+                    value="<?= h($id) ?>"
                     required
                 >
             </label>
@@ -325,7 +383,7 @@ require __DIR__ . '/../includes/header.php';
                     name="class_id"
                     list="classes_list"
                     placeholder="Search or select class..."
-                    value="<?= h($_POST['class_id'] ?? '') ?>"
+                    value="<?= h($classId) ?>"
                     required
                 >
 
@@ -347,7 +405,7 @@ require __DIR__ . '/../includes/header.php';
                     name="subject_id"
                     list="subjects_list"
                     placeholder="Search or select subject..."
-                    value="<?= h($_POST['subject_id'] ?? '') ?>"
+                    value="<?= h($subjectId) ?>"
                     required
                 >
 
@@ -369,7 +427,8 @@ require __DIR__ . '/../includes/header.php';
                     name="assigned_staff_id"
                     list="staff_list"
                     placeholder="Search or select tutor..."
-                    value="<?= h($_POST['assigned_staff_id'] ?? '') ?>"
+                    value="<?= h($staffId) ?>"
+                    required
                 >
 
                 <datalist id="staff_list">
@@ -386,16 +445,13 @@ require __DIR__ . '/../includes/header.php';
 
                 <select name="day_of_week" required>
 
-                    <?php foreach ($days as $day): ?>
+                    <?php foreach ($days as $d): ?>
 
                         <option
-                            value="<?= h($day) ?>"
-                            <?= (
-                                ($_POST['day_of_week'] ?? 'Monday') ===
-                                $day
-                            ) ? 'selected' : '' ?>
+                            value="<?= h($d) ?>"
+                            <?= ($day === $d) ? 'selected' : '' ?>
                         >
-                            <?= h($day) ?>
+                            <?= h($d) ?>
                         </option>
 
                     <?php endforeach; ?>
@@ -409,7 +465,7 @@ require __DIR__ . '/../includes/header.php';
                 <input
                     type="time"
                     name="start_time"
-                    value="<?= h($_POST['start_time'] ?? '') ?>"
+                    value="<?= h($start) ?>"
                     required
                 >
             </label>
@@ -420,7 +476,7 @@ require __DIR__ . '/../includes/header.php';
                 <input
                     type="time"
                     name="end_time"
-                    value="<?= h($_POST['end_time'] ?? '') ?>"
+                    value="<?= h($end) ?>"
                     required
                 >
             </label>
@@ -432,18 +488,24 @@ require __DIR__ . '/../includes/header.php';
                     type="text"
                     name="room_number"
                     maxlength="50"
-                    value="<?= h($_POST['room_number'] ?? '') ?>"
+                    pattern="[A-Za-z0-9 _-]+"
+                    placeholder="e.g. R101"
+                    value="<?= h($room) ?>"
+                    required
                 >
             </label>
 
             <label>
-                Room Type
+                Room Type (alphabet only)
 
                 <input
                     type="text"
                     name="room_type"
                     maxlength="60"
-                    value="<?= h($_POST['room_type'] ?? '') ?>"
+                    pattern="[A-Za-z ]+"
+                    placeholder="e.g. Lecture Hall"
+                    value="<?= h($type) ?>"
+                    required
                 >
             </label>
 

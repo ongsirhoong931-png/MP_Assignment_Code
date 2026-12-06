@@ -4,37 +4,100 @@ require_once __DIR__ . '/../includes/role_check.php';
 
 allow_roles('admin');
 
-$error = '';
+$errors = [];
+$success = '';
+
+$id = trim((string) ($_POST['subject_id'] ?? ''));
+$code = trim((string) ($_POST['subject_code'] ?? ''));
+$name = trim((string) ($_POST['subject_name'] ?? ''));
+$department = trim((string) ($_POST['department'] ?? ''));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();
 
-    $id = trim($_POST['subject_id'] ?? '');
-    $code = trim($_POST['subject_code'] ?? '');
-    $name = trim($_POST['subject_name'] ?? '');
-    $department = trim($_POST['department'] ?? '');
+    if ($id === '') {
+        $errors[] = 'Subject ID is required.';
+    } elseif (!preg_match('/^[A-Za-z0-9_-]{1,12}$/', $id)) {
+        $errors[] = 'Subject ID must be 1 to 12 characters using letters, numbers, hyphens, or underscores only.';
+    }
 
-    if (!preg_match('/^[A-Za-z0-9_-]{1,12}$/', $id)) {
-        $error = 'Invalid Subject ID.';
-    } elseif ($name === '' || strlen($name) > 180) {
-        $error = 'Enter a valid subject name.';
-    } elseif (strlen($code) > 30 || strlen($department) > 120) {
-        $error = 'Subject code or department is too long.';
-    } else {
+    if ($code === '') {
+        $errors[] = 'Subject Code is required.';
+    } elseif (!preg_match('/^[A-Za-z0-9_-]{1,30}$/', $code)) {
+        $errors[] = 'Subject Code must be 1 to 30 characters using letters, numbers, hyphens, or underscores only.';
+    }
+
+    if ($name === '') {
+        $errors[] = 'Subject Name is required.';
+    } elseif (strlen($name) > 180) {
+        $errors[] = 'Subject Name must not exceed 180 characters.';
+    } elseif (!preg_match('/^[A-Za-z ]+$/', $name)) {
+        $errors[] = 'Subject Name can only contain alphabet letters.';
+    }
+
+    if ($department === '') {
+        $errors[] = 'Department is required.';
+    } elseif (strlen($department) > 120) {
+        $errors[] = 'Department must not exceed 120 characters.';
+    } elseif (!preg_match('/^[A-Za-z ]+$/', $department)) {
+        $errors[] = 'Department can only contain alphabet letters.';
+    }
+
+    if (!$errors) {
         try {
-            $stmt = $pdo->prepare("
-                INSERT INTO subjects
-                (subject_id, subject_name, subject_code, department)
-                VALUES (?, ?, ?, ?)
-            ");
-            $stmt->execute([
-                $id, $name, $code ?: null, $department ?: null
-            ]);
+            $chkId = $pdo->prepare("SELECT 1 FROM subjects WHERE subject_id = ? LIMIT 1");
+            $chkId->execute([$id]);
+            if ($chkId->fetchColumn()) {
+                $errors[] = 'Subject ID "' . $id . '" already exists.';
+            }
 
-            notice('Subject added successfully.');
-            go('class_management/subjects.php');
+            if (!$errors) {
+                $chkCode = $pdo->prepare("SELECT 1 FROM subjects WHERE subject_code = ? LIMIT 1");
+                $chkCode->execute([$code]);
+                if ($chkCode->fetchColumn()) {
+                    $errors[] = 'Subject Code "' . $code . '" already exists.';
+                }
+            }
+
+            if (!$errors) {
+                $pdo->beginTransaction();
+
+                $stmt = $pdo->prepare("
+                    INSERT INTO subjects
+                    (subject_id, subject_name, subject_code, department)
+                    VALUES (?, ?, ?, ?)
+                ");
+                $stmt->execute([
+                    $id,
+                    $name,
+                    $code,
+                    $department
+                ]);
+
+                $pdo->commit();
+
+                $success = 'Subject "' . $name . '" (' . $id . ') added successfully.';
+                if (function_exists('notice')) {
+                    notice($success);
+                }
+                if (function_exists('am_flash')) {
+                    am_flash($success, 'success');
+                }
+                if (function_exists('go')) {
+                    go('class_management/subjects.php');
+                }
+
+                $id = '';
+                $code = '';
+                $name = '';
+                $department = '';
+            }
         } catch (PDOException $e) {
-            $error = 'Unable to add subject. Subject ID or code may already exist.';
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+
+            $errors[] = 'Database error: ' . $e->getMessage();
         }
     }
 }
@@ -49,35 +112,53 @@ require __DIR__ . '/../includes/header.php';
         <p style="margin: 4px 0 0 0;">Create a new subject entry.</p>
     </div>
 
-    <?php if ($error): ?>
-        <p class="error" style="text-align: center; background: rgba(255,107,107,0.1); padding: 12px; border-radius: 8px; margin-bottom: 16px; color: #ff6b6b;"><?= h($error) ?></p>
+    <?php if (!empty($errors)): ?>
+        <div role="alert" style="padding: 14px 18px; margin-bottom: 18px; border-radius: 10px; background: rgba(239, 68, 68, 0.14); border: 1px solid #ef4444; color: #fca5a5;">
+            <strong>Please fix the following errors:</strong>
+            <ul style="margin: 8px 0 0 0; padding-left: 20px;">
+                <?php foreach ($errors as $error): ?>
+                    <li><?= h($error) ?></li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+    <?php endif; ?>
+
+    <?php if ($success !== ''): ?>
+        <div role="status" style="padding: 14px 18px; margin-bottom: 18px; border-radius: 10px; background: rgba(16, 185, 129, 0.14); border: 1px solid #10b981; color: #6ee7b7;">
+            <?= h($success) ?>
+        </div>
     <?php endif; ?>
 
     <section class="panel" style="padding: 28px;">
-    <form method="post">
+    <form method="post" novalidate>
         <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
 
         <label>Subject ID
-            <input name="subject_id" maxlength="12"
+            <input type="text" name="subject_id" maxlength="12"
+                   pattern="[A-Za-z0-9_-]{1,12}"
                    placeholder="SUB011"
-                   value="<?= h($_POST['subject_id'] ?? '') ?>" required>
+                   value="<?= h($id) ?>" required>
         </label>
 
         <label>Subject Code
-            <input name="subject_code" maxlength="30"
+            <input type="text" name="subject_code" maxlength="30"
+                   pattern="[A-Za-z0-9_-]{1,30}"
                    placeholder="MATH"
-                   value="<?= h($_POST['subject_code'] ?? '') ?>">
+                   value="<?= h($code) ?>" required>
         </label>
 
-        <label>Subject Name
-            <input name="subject_name" maxlength="180"
+        <label>Subject Name (alphabet only)
+            <input type="text" name="subject_name" maxlength="180"
+                   pattern="[A-Za-z ]+"
                    placeholder="Mathematics"
-                   value="<?= h($_POST['subject_name'] ?? '') ?>" required>
+                   value="<?= h($name) ?>" required>
         </label>
 
-        <label>Department
-            <input name="department" maxlength="120"
-                   value="<?= h($_POST['department'] ?? '') ?>">
+        <label>Department (alphabet only)
+            <input type="text" name="department" maxlength="120"
+                   pattern="[A-Za-z ]+"
+                   placeholder="Science and Mathematics"
+                   value="<?= h($department) ?>" required>
         </label>
 
         <div style="display: flex; gap: 12px; margin-top: 24px;">

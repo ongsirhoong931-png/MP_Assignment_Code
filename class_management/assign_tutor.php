@@ -4,50 +4,88 @@ require_once __DIR__ . '/../includes/role_check.php';
 
 allow_roles('admin');
 
-$id = trim($_GET['id'] ?? $_POST['class_id'] ?? '');
+$id = trim((string) ($_GET['id'] ?? $_POST['class_id'] ?? ''));
 
-$stmt =$pdo->prepare("
+$stmt = $pdo->prepare("
     SELECT c.*, s.staff_name
     FROM classes c
     LEFT JOIN staff s ON s.staff_id = c.class_teacher_id
     WHERE c.class_id = ?
 ");
 $stmt->execute([$id]);
-$class =$stmt->fetch();
+$class = $stmt->fetch();
 
 if (!$class) {
     http_response_code(404);
     exit('Class not found.');
 }
 
-$error = '';
-$staffKeyword = trim($_GET['staff_keyword'] ?? '');
+$errors = [];
+$success = '';
+$staffKeyword = trim((string) ($_GET['staff_keyword'] ?? ''));
+
+if ($staffKeyword !== '' && (strlen($staffKeyword) > 100 || !preg_match('/^[A-Za-z0-9 _.-]+$/', $staffKeyword))) {
+    $errors[] = 'Search keyword must be 1 to 100 characters using letters, numbers, spaces, dots, hyphens, or underscores only.';
+    $staffKeyword = '';
+}
+
+$staffId = trim((string) ($_POST['staff_id'] ?? ($class['class_teacher_id'] ?? '')));
 
 // Handle tutor assignment
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();
 
-    $staffId = trim($_POST['staff_id'] ?? '');
+    $staffId = trim((string) ($_POST['staff_id'] ?? ''));
 
-    $allStaff =$pdo->query("
-        SELECT staff_id FROM staff
-    ")->fetchAll(PDO::FETCH_COLUMN);
-
-    if ($staffId !== '' && !in_array($staffId, $allStaff, true)) {$error = 'Invalid staff member.';
+    if ($staffId === '') {
+        $errors[] = 'Please select a tutor.';
+    } elseif (!preg_match('/^[A-Za-z0-9_-]{1,12}$/', $staffId)) {
+        $errors[] = 'Invalid Tutor ID format.';
     } else {
+        $chkStaff = $pdo->prepare("
+            SELECT staff_id, staff_name
+            FROM staff
+            WHERE staff_id = ?
+            LIMIT 1
+        ");
+        $chkStaff->execute([$staffId]);
+        $selectedStaffRow = $chkStaff->fetch(PDO::FETCH_ASSOC);
+
+        if (!$selectedStaffRow) {
+            $errors[] = 'Selected tutor "' . $staffId . '" does not exist.';
+        }
+    }
+
+    if (!$errors) {
         try {
-            $stmt =$pdo->prepare("
+            $pdo->beginTransaction();
+
+            $stmt = $pdo->prepare("
                 UPDATE classes
                 SET class_teacher_id = ?
                 WHERE class_id = ?
             ");
+            $stmt->execute([$staffId, $id]);
 
-            $stmt->execute([$staffId ?: null, $id]);
+            $pdo->commit();
 
-            notice('Class tutor assignment updated.');
-            go('class_management/view_class.php?id=' . urlencode($id));
+            $success = 'Assigned tutor "' . ($selectedStaffRow['staff_name'] ?? $staffId) . '" to class "' . $id . '".';
+            if (function_exists('notice')) {
+                notice($success);
+            }
+            if (function_exists('am_flash')) {
+                am_flash($success, 'success');
+            }
+            if (function_exists('go')) {
+                go('class_management/view_class.php?id=' . urlencode($id));
+            }
 
-        } catch (PDOException $e) {$error = 'Unable to assign tutor.';
+        } catch (PDOException $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+
+            $errors[] = 'Database error: ' . $e->getMessage();
         }
     }
 }
@@ -60,30 +98,31 @@ $staffQuery = "
 
 $params = [];
 
-if ($staffKeyword !== '') {$staffQuery .= "
+if ($staffKeyword !== '') {
+    $staffQuery .= "
         WHERE (
             LOWER(staff_name) LIKE ?
             OR LOWER(staff_role) LIKE ?
         )
     ";
 
-    $kw = '\%' . strtolower($staffKeyword) . '%';
+    $kw = '%' . strtolower($staffKeyword) . '%';
 
-    $params[] =$kw;
-    $params[] =$kw;
+    $params[] = $kw;
+    $params[] = $kw;
 }
 
 $staffQuery .= " ORDER BY staff_name";
 
 $stmtStaff = $pdo->prepare($staffQuery);
 $stmtStaff->execute($params);
-$staff =$stmtStaff->fetchAll();
+$staff = $stmtStaff->fetchAll();
 
 // Automatically select tutor if search returns exactly one result
 $autoSelectedStaffId = '';
 
 if ($staffKeyword !== '' && count($staff) === 1) {
-    $autoSelectedStaffId =$staff[0]['staff_id'];
+    $autoSelectedStaffId = $staff[0]['staff_id'];
 }
 
 $pageTitle = 'Assign Tutor';
@@ -101,10 +140,21 @@ require __DIR__ . '/../includes/header.php';
         </p>
     </div>
 
-    <?php if ($error): ?>
-        <p class="error assign-tutor-error">
-            <?= h($error) ?>
-        </p>
+    <?php if (!empty($errors)): ?>
+        <div role="alert" style="padding: 14px 18px; margin-bottom: 18px; border-radius: 10px; background: rgba(239, 68, 68, 0.14); border: 1px solid #ef4444; color: #fca5a5;">
+            <strong>Please fix the following errors:</strong>
+            <ul style="margin: 8px 0 0 0; padding-left: 20px;">
+                <?php foreach ($errors as $error): ?>
+                    <li><?= h($error) ?></li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+    <?php endif; ?>
+
+    <?php if ($success !== ''): ?>
+        <div role="status" style="padding: 14px 18px; margin-bottom: 18px; border-radius: 10px; background: rgba(16, 185, 129, 0.14); border: 1px solid #10b981; color: #6ee7b7;">
+            <?= h($success) ?>
+        </div>
     <?php endif; ?>
 
     <section class="panel assign-tutor-panel">
@@ -129,7 +179,7 @@ require __DIR__ . '/../includes/header.php';
 
         <!-- Search Tutors -->
 
-        <form method="get" class="tutor-search-form">
+        <form method="get" class="tutor-search-form" novalidate>
 
             <input
                 type="hidden"
@@ -146,6 +196,8 @@ require __DIR__ . '/../includes/header.php';
                 <input
                     type="text"
                     name="staff_keyword"
+                    maxlength="100"
+                    pattern="[A-Za-z0-9 _.-]+"
                     value="<?= h($staffKeyword) ?>"
                     placeholder="Search by Name or Role"
                     class="tutor-search-input"
@@ -188,7 +240,7 @@ require __DIR__ . '/../includes/header.php';
 
         <!-- Select Tutor -->
 
-        <form method="post">
+        <form method="post" novalidate>
 
             <input
                 type="hidden"
@@ -205,19 +257,26 @@ require __DIR__ . '/../includes/header.php';
             <label>
                 Select Tutor
 
-                <select name="staff_id" class="tutor-select">
+                <select name="staff_id" class="tutor-select" required>
 
-                    <option value="">Not Assigned</option>
+                    <option value="">Select Tutor</option>
 
-                    <?php foreach ($staff as$s): ?>
+                    <?php foreach ($staff as $s): ?>
+
+                        <?php
+                        $isSelected = false;
+                        if ($autoSelectedStaffId !== '') {
+                            $isSelected = ($autoSelectedStaffId === $s['staff_id']);
+                        } elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
+                            $isSelected = ($staffId === $s['staff_id']);
+                        } else {
+                            $isSelected = (($class['class_teacher_id'] ?? '') === $s['staff_id']);
+                        }
+                        ?>
 
                         <option
                             value="<?= h($s['staff_id']) ?>"
-                            <?= (
-                                $autoSelectedStaffId !== ''
-                                ? $autoSelectedStaffId ===$s['staff_id']
-                                : $class['class_teacher_id'] ===$s['staff_id']
-                            ) ? 'selected' : '' ?>
+                            <?= $isSelected ? 'selected' : '' ?>
                         >
                             <?= h($s['staff_name']) ?>
                             (<?= h($s['staff_role']) ?>)
@@ -239,4 +298,17 @@ require __DIR__ . '/../includes/header.php';
 
                 <a
                     href="<?= h(url('class_management/view_class.php?id=' . urlencode($id))) ?>"
-                    class="button button-outline tutor-cancel
+                    class="button button-outline tutor-cancel-button"
+                >
+                    Cancel
+                </a>
+
+            </div>
+
+        </form>
+
+    </section>
+
+</div>
+
+<?php require __DIR__ . '/../includes/footer.php'; ?>
