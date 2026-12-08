@@ -202,7 +202,7 @@ function am_non_tuition_day(PDO $pdo, string $date): ?array
 {
     $stmt = $pdo->prepare(
         'SELECT day_type, description
-         FROM academic_calendar_overrides
+         FROM calendar_overrides
          WHERE `date` = ? AND is_tuition_day = 0
          LIMIT 1'
     );

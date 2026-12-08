@@ -557,7 +557,7 @@ function lv_sync_attendance(PDO $pdo, array $leave): array
     $reason = 'Approved leave ' . $leave['leave_id'];
 
     $holidays = $pdo->prepare(
-        'SELECT `date` FROM academic_calendar_overrides
+        'SELECT `date` FROM calendar_overrides
          WHERE is_tuition_day = 0 AND `date` BETWEEN ? AND ?'
     );
     $holidays->execute([$start, $end]);
