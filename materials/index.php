@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/role_check.php';
+require_once __DIR__ . '/../includes/material_functions.php';
 
 allow_roles('admin', 'staff', 'student');
 
